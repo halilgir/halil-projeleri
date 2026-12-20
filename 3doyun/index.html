@@ -1,0 +1,2275 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+  <title>Kaptan Mantar: Hazine Peşinde (3D Diorama Macera)</title>
+  <style>
+    :root {
+      --primary: #ff4757;
+      --primary-dark: #ee5253;
+      --accent: #eccc68;
+      --blue: #2ed573;
+      --star: #ffa502;
+      --gem: #1e90ff;
+      --bg: #1e272e;
+      --card: rgba(255, 255, 255, 0.92);
+      --text: #2f3542;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: radial-gradient(circle at center, #70a1ff 0%, #2f3542 100%);
+    }
+
+    #canvas-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* HUD Overlay */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      width: 100%;
+    }
+
+    .status-card {
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      padding: 10px 18px;
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      border: 3px solid #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      pointer-events: auto;
+    }
+
+    .badge-icon {
+      font-size: 24px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+    }
+
+    .counter {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .gem-slots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .gem-slot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ced6e0;
+      border: 2px solid #a4b0be;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .gem-slot.collected {
+      background: #1e90ff;
+      border-color: #70a1ff;
+      box-shadow: 0 0 12px #1e90ff;
+      transform: scale(1.15);
+    }
+
+    .hearts {
+      display: flex;
+      gap: 4px;
+      font-size: 22px;
+    }
+
+    .btn {
+      pointer-events: auto;
+      background: white;
+      border: 3px solid #f1f2f6;
+      border-radius: 16px;
+      padding: 10px 18px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+      transition: all 0.15s ease;
+      outline: none;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      background: #f8f9fa;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: #ff4757;
+      color: white;
+      border-color: #ff6b81;
+    }
+    .btn-primary:hover {
+      background: #ee5253;
+    }
+
+    .level-info-card {
+      pointer-events: auto;
+      background: rgba(0, 0, 0, 0.65);
+      color: white;
+      padding: 8px 20px;
+      border-radius: 30px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Floating Camera / Action Controls */
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .camera-tools {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+      background: var(--card);
+      padding: 8px;
+      border-radius: 30px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      border: 2px solid white;
+    }
+
+    .cam-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: #f1f2f6;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.2s;
+    }
+
+    .cam-btn:hover {
+      background: #dfe4ea;
+      transform: scale(1.08);
+    }
+
+    .tip-pill {
+      background: rgba(0, 0, 0, 0.6);
+      color: #f1f2f6;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      backdrop-filter: blur(6px);
+      text-align: center;
+      max-width: 420px;
+      margin: 0 auto 8px auto;
+      animation: floatPill 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatPill {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-4px); }
+    }
+
+    /* Touch On-Screen Controls */
+    #mobile-controls {
+      display: none;
+      position: absolute;
+      bottom: 20px;
+      width: 100%;
+      padding: 0 20px;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .dpad-container {
+      pointer-events: auto;
+      width: 140px;
+      height: 140px;
+      position: relative;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      background: rgba(255, 255, 255, 0.75);
+      border: 2px solid white;
+      border-radius: 14px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2f3542;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    .dpad-up { top: 0; left: 47px; }
+    .dpad-down { bottom: 0; left: 47px; }
+    .dpad-left { top: 47px; left: 0; }
+    .dpad-right { top: 47px; right: 0; }
+
+    .action-container {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .action-circle-btn {
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      background: #ff4757;
+      color: white;
+      border: 3px solid white;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* Modal dialogs */
+    .modal-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 20, 25, 0.75);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 28px;
+      padding: 32px 36px;
+      max-width: 480px;
+      width: 90%;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+      border: 6px solid #ff4757;
+      text-align: center;
+      transform: scale(0.85);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-title {
+      font-size: 28px;
+      font-weight: 900;
+      color: #2f3542;
+      margin-bottom: 12px;
+    }
+
+    .modal-subtitle {
+      font-size: 15px;
+      color: #747d8c;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .modal-gems {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .modal-gem-icon {
+      font-size: 36px;
+      filter: grayscale(100%);
+      opacity: 0.3;
+      transition: 0.4s;
+    }
+
+    .modal-gem-icon.lit {
+      filter: grayscale(0%);
+      opacity: 1;
+      transform: scale(1.2);
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    /* Level Selector Grid */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .level-box {
+      background: #f1f2f6;
+      border: 3px solid #dfe4ea;
+      border-radius: 16px;
+      padding: 16px 8px;
+      cursor: pointer;
+      font-weight: 800;
+      color: #2f3542;
+      transition: 0.2s;
+    }
+
+    .level-box:hover {
+      background: #ffeaa7;
+      border-color: #fdcb6e;
+      transform: translateY(-3px);
+    }
+
+    .level-box.current {
+      background: #ff4757;
+      color: white;
+      border-color: #ff6b81;
+    }
+
+    /* Toast notification */
+    #toast {
+      position: absolute;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 15px;
+      font-weight: 700;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      #mobile-controls {
+        display: flex;
+      }
+      .tip-pill {
+        display: none;
+      }
+      .top-bar {
+        gap: 8px;
+      }
+      .status-card {
+        padding: 6px 12px;
+        gap: 10px;
+      }
+    }
+  </style>
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <!-- In-game HUD -->
+  <div id="hud">
+    <div class="top-bar">
+      <!-- Player Stats: Coins, Gems, Hearts -->
+      <div class="status-card">
+        <div class="counter" title="Altınlar">
+          <span>🪙</span>
+          <span id="coin-counter">0</span>
+        </div>
+        <div class="gem-slots" title="Bölüm Taşları">
+          <div class="gem-slot" id="gem-1">💎</div>
+          <div class="gem-slot" id="gem-2">💎</div>
+          <div class="gem-slot" id="gem-3">💎</div>
+        </div>
+        <div class="hearts" id="hearts-container">
+          <span>❤️</span><span>❤️</span><span>❤️</span>
+        </div>
+      </div>
+
+      <div class="level-info-card" id="level-title-display">
+        Bölüm 1: Hazine Tepesi
+      </div>
+
+      <!-- Quick Actions -->
+      <div style="display: flex; gap: 8px;">
+        <button class="btn" id="btn-sound" title="Ses Aç/Kapat">🔊</button>
+        <button class="btn" id="btn-levels" title="Bölüm Seç">🗺️ Bölümler</button>
+        <button class="btn" id="btn-help" title="Nasıl Oynanır?">❓</button>
+      </div>
+    </div>
+
+    <!-- Center Tip / Guidance -->
+    <div class="tip-pill" id="tip-text">
+      💡 <b>İpucu:</b> Kaptan Mantar Çantasından dolayı <b>ZIPLAYAMAZ!</b> Farenin sol tuşunu basılı tutup sürükleyerek diorama küpünü 360° döndürün ve gizli merdivenleri keşfedin!
+    </div>
+
+    <!-- Bottom Controls & Camera Quick Buttons -->
+    <div class="bottom-bar">
+      <div class="camera-tools">
+        <button class="cam-btn" id="cam-left" title="Kamerayı Sola Döndür (Q)">↺</button>
+        <button class="cam-btn" id="cam-reset" title="Kamerayı Sıfırla (R)">⌂</button>
+        <button class="cam-btn" id="cam-right" title="Kamerayı Sağa Döndür (E)">↻</button>
+        <button class="cam-btn" id="cam-zoom-in" title="Yakınlaştır">+</button>
+        <button class="cam-btn" id="cam-zoom-out" title="Uzaklaştır">-</button>
+      </div>
+
+      <div style="pointer-events: auto;">
+        <button class="btn btn-primary" id="btn-restart" title="Bölümü Yeniden Başlat">🔄 Yeniden Başlat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Controls -->
+  <div id="mobile-controls">
+    <div class="dpad-container">
+      <button class="dpad-btn dpad-up" id="dpad-up">▲</button>
+      <button class="dpad-btn dpad-down" id="dpad-down">▼</button>
+      <button class="dpad-btn dpad-left" id="dpad-left">◀</button>
+      <button class="dpad-btn dpad-right" id="dpad-right">▶</button>
+    </div>
+
+    <div class="action-container">
+      <button class="action-circle-btn" id="btn-mobile-pluck">KOPAR /<br>FIRLAT</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast">Bildirim mesajı</div>
+
+  <!-- Level Completed Modal -->
+  <div class="modal-overlay" id="victory-modal">
+    <div class="modal-card">
+      <div style="font-size: 54px; margin-bottom: 10px;">⭐🎉</div>
+      <div class="modal-title">BÖLÜM TAMAMLANDI!</div>
+      <div class="modal-subtitle" id="victory-message">Muhteşem iş! Altın Güç Yıldızını ele geçirdin!</div>
+      
+      <div class="modal-gems">
+        <div class="modal-gem-icon" id="modal-gem-1">💎</div>
+        <div class="modal-gem-icon" id="modal-gem-2">💎</div>
+        <div class="modal-gem-icon" id="modal-gem-3">💎</div>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn" id="btn-victory-replay">🔄 Tekrar</button>
+        <button class="btn btn-primary" id="btn-victory-next">Sonraki Bölüm ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Select Modal -->
+  <div class="modal-overlay" id="level-select-modal">
+    <div class="modal-card">
+      <div class="modal-title">Bölüm Seçimi</div>
+      <div class="modal-subtitle">Keşfetmek istediğin diorama bulmaca dünyasını seç:</div>
+
+      <div class="level-grid">
+        <div class="level-box current" onclick="loadLevel(0)">
+          <div style="font-size: 24px;">🌳</div>
+          <div>Bölüm 1</div>
+          <small>Hazine Tepesi</small>
+        </div>
+        <div class="level-box" onclick="loadLevel(1)">
+          <div style="font-size: 24px;">🏜️</div>
+          <div>Bölüm 2</div>
+          <small>Antik Harabeler</small>
+        </div>
+        <div class="level-box" onclick="loadLevel(2)">
+          <div style="font-size: 24px;">🌋</div>
+          <div>Bölüm 3</div>
+          <small>Lav Kalesi</small>
+        </div>
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn btn-primary" onclick="closeModals()">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help / Instructions Modal -->
+  <div class="modal-overlay" id="help-modal">
+    <div class="modal-card" style="text-align: left;">
+      <div class="modal-title" style="text-align: center;">🎮 Nasıl Oynanır?</div>
+      <div class="modal-subtitle" style="text-align: center;">Kaptan Mantar: Hazine Peşinde (Captain Toad Stili)</div>
+      
+      <div style="font-size: 14px; color: #2f3542; line-height: 1.8; margin-bottom: 20px;">
+        <p>🎒 <b>Ağır Sırt Çantası:</b> Kaptan zıplayamaz! Yalnızca yürüyebilir, merdivenlere tırmanabilir ve küçük setlerden aşağı düşebilir.</p>
+        <p>🔄 <b>Kamera Döndürme:</b> Farenin sol tuşuna basılı tutarak sahneyi 360° çevirin veya <b>Q / E</b> tuşlarını kullanın. Arka taraflardaki gizli geçitleri ve tünelleri mutlaka inceleyin!</p>
+        <p>🌱 <b>Şalgam Koparma (Space / Boşluk):</b> Yerden filizleri koparıp düşmanlara fırlatabilirsiniz.</p>
+        <p>🔘 <b>Düğmeler ve Platformlar:</b> Basınç düğmelerine basarak gizli köprüleri açın ve hareketli asansörleri kullanın.</p>
+        <p>⭐ <b>Hedef:</b> 3 gizli mavi elması toplayıp tepedeki parıldayan <b>Altın Güç Yıldızı</b>'na ulaşın!</p>
+      </div>
+
+      <div style="text-align: center;">
+        <button class="btn btn-primary" onclick="closeModals()">Anladım, Haydi Başlayalım!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. SYNTHESIZED WEB AUDIO ENGINE (Nintendo-like Chiptune/Marimba Sound Effects)
+       ========================================================================== */
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmPlaying = false;
+        this.bgmOscs = [];
+        this.init();
+      }
+
+      init() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          this.ctx = new AudioContext();
+        }
+      }
+
+      ensureResume() {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopBGM();
+        } else {
+          this.startBGM();
+        }
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, gainStart = 0.2, gainEnd = 0.001) {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(gainStart, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(gainEnd, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      }
+
+      step() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const freq = 160 + Math.random() * 40;
+        this.playTone(freq, 'triangle', 0.08, 0.08);
+      }
+
+      climb() {
+        if (this.muted || !this.ctx) return;
+        this.playTone(320 + Math.sin(Date.now() * 0.01) * 60, 'sine', 0.09, 0.1);
+      }
+
+      coin() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(987.77, now); // B5
+        osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+
+      gem() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C E G C
+        notes.forEach((freq, idx) => {
+          setTimeout(() => {
+            this.playTone(freq, 'triangle', 0.25, 0.2);
+          }, idx * 60);
+        });
+      }
+
+      switchClick() {
+        if (this.muted || !this.ctx) return;
+        this.playTone(250, 'square', 0.06, 0.15);
+        setTimeout(() => this.playTone(500, 'sine', 0.15, 0.15), 50);
+      }
+
+      pluck() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      throwTurnip() {
+        if (this.muted || !this.ctx) return;
+        this.playTone(400, 'triangle', 0.12, 0.2);
+      }
+
+      hitEnemy() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(80, now + 0.25);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      hurt() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        this.playTone(180, 'sawtooth', 0.3, 0.3);
+      }
+
+      starFanfare() {
+        if (this.muted || !this.ctx) return;
+        this.ensureResume();
+        const melody = [
+          { f: 523.25, d: 100 }, // C5
+          { f: 659.25, d: 100 }, // E5
+          { f: 783.99, d: 100 }, // G5
+          { f: 1046.50, d: 180 }, // C6
+          { f: 880.00, d: 100 },  // A5
+          { f: 1046.50, d: 450 }  // C6
+        ];
+        let delay = 0;
+        melody.forEach(note => {
+          setTimeout(() => {
+            this.playTone(note.f, 'triangle', note.d / 1000 + 0.05, 0.3);
+          }, delay);
+          delay += note.d;
+        });
+      }
+
+      startBGM() {
+        if (this.bgmPlaying || this.muted || !this.ctx) return;
+        this.bgmPlaying = true;
+        this.bgmStep = 0;
+        
+        // Delightful cheerful marimba chiptune pattern
+        const notes = [
+          261.63, 329.63, 392.00, 523.25, 392.00, 329.63, // C E G C G E
+          293.66, 349.23, 440.00, 587.33, 440.00, 349.23, // D F A D A F
+          329.63, 392.00, 493.88, 659.25, 493.88, 392.00, // E G B E B G
+          261.63, 392.00, 523.25, 659.25, 783.99, 523.25  // C G C E G C
+        ];
+
+        this.bgmInterval = setInterval(() => {
+          if (!this.bgmPlaying || this.muted) return;
+          const note = notes[this.bgmStep % notes.length];
+          this.playTone(note, 'sine', 0.18, 0.035);
+          if (this.bgmStep % 4 === 0) {
+            this.playTone(130.81, 'triangle', 0.15, 0.05); // Bass pulse C3
+          }
+          this.bgmStep++;
+        }, 190);
+      }
+
+      stopBGM() {
+        this.bgmPlaying = false;
+        if (this.bgmInterval) {
+          clearInterval(this.bgmInterval);
+          this.bgmInterval = null;
+        }
+      }
+    }
+
+    const sound = new AudioEngine();
+
+    /* ==========================================================================
+       2. THREE.JS SCENE SETUP & PROCEDURAL TEXTURES
+       ========================================================================== */
+    let scene, camera, renderer;
+    let cameraTarget = new THREE.Vector3(0, 3, 0);
+    let cameraSpherical = {
+      radius: 20,
+      theta: Math.PI / 4, // 45 deg horizontal
+      phi: Math.PI / 3.2  // ~56 deg elevation
+    };
+    let targetSpherical = { ...cameraSpherical };
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+
+    // Procedural canvas textures for Nintendo toy diorama look
+    function createGrassTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#4cd137';
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.fillStyle = '#44bd32';
+      for (let i = 0; i < 200; i++) {
+        const x = Math.random() * 128;
+        const y = Math.random() * 128;
+        ctx.fillRect(x, y, 3, 3);
+      }
+      ctx.fillStyle = '#7bf15b';
+      for (let i = 0; i < 80; i++) {
+        const x = Math.random() * 128;
+        const y = Math.random() * 128;
+        ctx.fillRect(x, y, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createStoneTexture(baseColor = '#dcdde1', brickColor = '#b2bec3') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.strokeStyle = brickColor;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, 120, 120);
+      ctx.strokeRect(4, 64, 120, 2);
+      ctx.strokeRect(64, 4, 2, 60);
+      ctx.strokeRect(32, 64, 2, 60);
+      ctx.strokeRect(96, 64, 2, 60);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createWoodTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#e67e22';
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.fillStyle = '#d35400';
+      ctx.fillRect(0, 10, 64, 4);
+      ctx.fillRect(0, 28, 64, 4);
+      ctx.fillRect(0, 48, 64, 4);
+      const tex = new THREE.CanvasTexture(canvas);
+      return tex;
+    }
+
+    const matGrass = new THREE.MeshLambertMaterial({ map: createGrassTexture() });
+    const matStone = new THREE.MeshLambertMaterial({ map: createStoneTexture('#f5f6fa', '#c8d6e5') });
+    const matSand = new THREE.MeshLambertMaterial({ map: createStoneTexture('#ffeaa7', '#eccc68') });
+    const matVolcano = new THREE.MeshLambertMaterial({ map: createStoneTexture('#576574', '#2f3542') });
+    const matWood = new THREE.MeshLambertMaterial({ map: createWoodTexture() });
+    const matLadder = new THREE.MeshLambertMaterial({ color: 0xf39c12 });
+    const matSwitchOff = new THREE.MeshLambertMaterial({ color: 0xeb4d4b });
+    const matSwitchOn = new THREE.MeshLambertMaterial({ color: 0x6ab04c });
+    const matGold = new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.2, metalness: 0.8 });
+    const matGem = new THREE.MeshStandardMaterial({ color: 0x0984e3, roughness: 0.1, metalness: 0.9, emissive: 0x00cec9, emissiveIntensity: 0.3 });
+    const matStar = new THREE.MeshStandardMaterial({ color: 0xffe135, roughness: 0.1, metalness: 0.9, emissive: 0xffb142, emissiveIntensity: 0.5 });
+
+    /* ==========================================================================
+       3. LEVEL BUILDER & STATE
+       ========================================================================== */
+    let currentLevelIndex = 0;
+    let coinsCollected = 0;
+    let gemsCollected = [false, false, false];
+    let playerHealth = 3;
+    let isGameOver = false;
+    let isLevelWon = false;
+
+    let worldObjects = [];
+    let colliders = [];      // Array of AABBs for walkable & blocking blocks
+    let ladders = [];        // Array of ladder interaction zones
+    let collectibles = [];   // Coins, Gems, Star
+    let interactiveSwitches = [];
+    let movingPlatforms = [];
+    let pluckSprouts = [];
+    let activeTurnips = [];
+    let enemies = [];
+    let particleSystems = [];
+
+    // Container group for current level
+    let levelGroup = new THREE.Group();
+
+    /* ==========================================================================
+       4. CAPTAIN TOAD CHARACTER
+       ========================================================================== */
+    class CaptainToad {
+      constructor() {
+        this.group = new THREE.Group();
+        this.position = this.group.position;
+        this.velocity = new THREE.Vector3();
+        this.speed = 4.2;
+        this.rotationAngle = 0;
+        this.isClimbing = false;
+        this.isGrounded = true;
+        this.heldObject = null; // Turnip
+        this.stepTimer = 0;
+        this.climbTimer = 0;
+
+        this.buildMesh();
+      }
+
+      buildMesh() {
+        // Body (cute pear shape / white tunic + blue vest)
+        const bodyGeo = new THREE.CylinderGeometry(0.38, 0.44, 0.65, 16);
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf5f6fa });
+        this.body = new THREE.Mesh(bodyGeo, bodyMat);
+        this.body.position.y = 0.5;
+        this.body.castShadow = true;
+        this.group.add(this.body);
+
+        // Blue Vest / Scarf
+        const vestGeo = new THREE.CylinderGeometry(0.42, 0.46, 0.4, 16);
+        const vestMat = new THREE.MeshLambertMaterial({ color: 0x1e3799 });
+        const vest = new THREE.Mesh(vestGeo, vestMat);
+        vest.position.y = 0.52;
+        this.group.add(vest);
+
+        // Head / Face
+        const headGeo = new THREE.SphereGeometry(0.32, 16, 16);
+        const headMat = new THREE.MeshLambertMaterial({ color: 0xffd3b6 });
+        this.head = new THREE.Mesh(headGeo, headMat);
+        this.head.position.y = 0.95;
+        this.head.castShadow = true;
+        this.group.add(this.head);
+
+        // Eyes
+        const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e272e });
+        const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+        leftEye.position.set(0.12, 0.98, 0.28);
+        const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+        rightEye.position.set(-0.12, 0.98, 0.28);
+        this.group.add(leftEye);
+        this.group.add(rightEye);
+
+        // Mushroom Hat (White with Red dots)
+        const hatGeo = new THREE.SphereGeometry(0.65, 20, 20);
+        hatGeo.scale(1, 0.6, 1);
+        const hatMat = new THREE.MeshLambertMaterial({ color: 0xff4757 });
+        this.hat = new THREE.Mesh(hatGeo, hatMat);
+        this.hat.position.y = 1.25;
+        this.hat.castShadow = true;
+        this.group.add(this.hat);
+
+        // White spots on mushroom hat
+        const spotGeo = new THREE.SphereGeometry(0.18, 12, 12);
+        const spotMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        const spotPositions = [
+          [0, 1.48, 0], [0.38, 1.35, 0.2], [-0.38, 1.35, 0.2],
+          [0.35, 1.35, -0.25], [-0.35, 1.35, -0.25], [0, 1.35, 0.45]
+        ];
+        spotPositions.forEach(pos => {
+          const s = new THREE.Mesh(spotGeo, spotMat);
+          s.position.set(pos[0], pos[1], pos[2]);
+          s.scale.set(1, 0.6, 1);
+          this.group.add(s);
+        });
+
+        // Captain Headlamp Band & Flashlight
+        const bandGeo = new THREE.TorusGeometry(0.48, 0.05, 8, 24);
+        bandGeo.rotateX(Math.PI / 2);
+        const bandMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+        const band = new THREE.Mesh(bandGeo, bandMat);
+        band.position.y = 1.12;
+        this.group.add(band);
+
+        // Headlamp Lamp & Beam
+        const lampGeo = new THREE.CylinderGeometry(0.12, 0.16, 0.2, 12);
+        lampGeo.rotateX(Math.PI / 2);
+        const lampMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.3 });
+        this.lamp = new THREE.Mesh(lampGeo, lampMat);
+        this.lamp.position.set(0, 1.15, 0.52);
+        this.group.add(this.lamp);
+
+        // Headlamp Spotlight
+        this.headlight = new THREE.SpotLight(0xfff7c2, 1.8, 12, Math.PI / 5, 0.4, 1);
+        this.headlight.position.set(0, 1.15, 0.5);
+        this.headlightTarget = new THREE.Object3D();
+        this.headlightTarget.position.set(0, 0.5, 5);
+        this.group.add(this.headlightTarget);
+        this.headlight.target = this.headlightTarget;
+        this.group.add(this.headlight);
+
+        // Heavy Backpack (Why Toad can't jump!)
+        const packGeo = new THREE.BoxGeometry(0.5, 0.55, 0.35);
+        const packMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
+        this.backpack = new THREE.Mesh(packGeo, packMat);
+        this.backpack.position.set(0, 0.62, -0.38);
+        this.backpack.castShadow = true;
+        this.group.add(this.backpack);
+
+        // Bedroll on top of backpack
+        const rollGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.52, 12);
+        rollGeo.rotateZ(Math.PI / 2);
+        const rollMat = new THREE.MeshLambertMaterial({ color: 0x2ed573 });
+        const roll = new THREE.Mesh(rollGeo, rollMat);
+        roll.position.set(0, 0.95, -0.38);
+        this.group.add(roll);
+
+        // Feet (little red boots)
+        const footGeo = new THREE.SphereGeometry(0.16, 10, 10);
+        footGeo.scale(1, 0.6, 1.4);
+        const footMat = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+
+        this.leftFoot = new THREE.Mesh(footGeo, footMat);
+        this.leftFoot.position.set(0.2, 0.1, 0);
+        this.group.add(this.leftFoot);
+
+        this.rightFoot = new THREE.Mesh(footGeo, footMat);
+        this.rightFoot.position.set(-0.2, 0.1, 0);
+        this.group.add(this.rightFoot);
+      }
+
+      reset(x, y, z) {
+        this.position.set(x, y, z);
+        this.velocity.set(0, 0, 0);
+        this.rotationAngle = 0;
+        this.group.rotation.y = 0;
+        this.isClimbing = false;
+        this.isGrounded = true;
+        if (this.heldObject) {
+          scene.remove(this.heldObject.mesh);
+          this.heldObject = null;
+        }
+      }
+
+      update(dt, inputDir, cameraAngle) {
+        if (isGameOver || isLevelWon) return;
+
+        // Check if inside a ladder volume
+        let touchingLadder = null;
+        for (const lad of ladders) {
+          const ladMin = lad.box.min;
+          const ladMax = lad.box.max;
+          if (
+            this.position.x >= ladMin.x - 0.4 && this.position.x <= ladMax.x + 0.4 &&
+            this.position.z >= ladMin.z - 0.4 && this.position.z <= ladMax.z + 0.4 &&
+            this.position.y >= ladMin.y - 0.2 && this.position.y <= ladMax.y + 0.5
+          ) {
+            touchingLadder = lad;
+            break;
+          }
+        }
+
+        // Ladder climbing logic
+        if (touchingLadder) {
+          // If moving Up/Down relative to ladder
+          if (Math.abs(inputDir.z) > 0.1 || Math.abs(inputDir.x) > 0.1) {
+            this.isClimbing = true;
+            const climbSpeed = 2.8;
+            // Up/Down based on Forward/Back input
+            this.position.y += -inputDir.z * climbSpeed * dt;
+
+            // Constrain within ladder top and bottom
+            if (this.position.y < touchingLadder.box.min.y) {
+              this.position.y = touchingLadder.box.min.y;
+              this.isClimbing = false;
+            } else if (this.position.y > touchingLadder.box.max.y + 0.1) {
+              this.position.y = touchingLadder.box.max.y + 0.1;
+              // Snap gently towards ladder exit forward
+              const exitOffset = touchingLadder.direction.clone().multiplyScalar(-0.4);
+              this.position.add(exitOffset);
+              this.isClimbing = false;
+            }
+
+            // Snap slightly towards ladder face
+            this.position.x = THREE.MathUtils.lerp(this.position.x, touchingLadder.center.x, 0.1);
+            this.position.z = THREE.MathUtils.lerp(this.position.z, touchingLadder.center.z, 0.1);
+
+            // Audio & animation
+            this.climbTimer += dt;
+            if (this.climbTimer > 0.22) {
+              sound.climb();
+              this.climbTimer = 0;
+            }
+            this.hat.rotation.z = Math.sin(Date.now() * 0.015) * 0.1;
+            return;
+          }
+        } else {
+          this.isClimbing = false;
+        }
+
+        // Standard Walking on surface
+        if (!this.isClimbing) {
+          // Transform input vector relative to current camera yaw angle
+          if (inputDir.lengthSq() > 0.01) {
+            const moveVec = new THREE.Vector3(inputDir.x, 0, inputDir.z);
+            moveVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraAngle);
+
+            const nextX = this.position.x + moveVec.x * this.speed * dt;
+            const nextZ = this.position.z + moveVec.z * this.speed * dt;
+
+            // Horizontal collision detection (AABB check against solid blocks)
+            if (!this.checkWallCollision(nextX, this.position.y, this.position.z)) {
+              this.position.x = nextX;
+            }
+            if (!this.checkWallCollision(this.position.x, this.position.y, nextZ)) {
+              this.position.z = nextZ;
+            }
+
+            // Smooth rotation towards movement direction
+            const targetAngle = Math.atan2(moveVec.x, moveVec.z);
+            let diff = targetAngle - this.group.rotation.y;
+            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+            this.group.rotation.y += diff * 12 * dt;
+
+            // Cute Toad waddle animation!
+            const waddle = Math.sin(Date.now() * 0.018);
+            this.body.rotation.z = waddle * 0.12;
+            this.backpack.rotation.z = -waddle * 0.08;
+            this.leftFoot.position.z = Math.sin(Date.now() * 0.018) * 0.15;
+            this.rightFoot.position.z = -Math.sin(Date.now() * 0.018) * 0.15;
+            this.leftFoot.position.y = Math.max(0.08, 0.08 + Math.cos(Date.now() * 0.018) * 0.08);
+            this.rightFoot.position.y = Math.max(0.08, 0.08 - Math.cos(Date.now() * 0.018) * 0.08);
+
+            this.stepTimer += dt;
+            if (this.stepTimer > 0.28) {
+              sound.step();
+              this.stepTimer = 0;
+            }
+          } else {
+            // Idle stance
+            this.body.rotation.z = THREE.MathUtils.lerp(this.body.rotation.z, 0, 0.1);
+            this.leftFoot.position.set(0.2, 0.08, 0);
+            this.rightFoot.position.set(-0.2, 0.08, 0);
+          }
+
+          // Gravity and Floor Detection
+          const groundY = this.getGroundY(this.position.x, this.position.y, this.position.z);
+          
+          if (this.position.y > groundY + 0.05) {
+            // Falling
+            this.velocity.y -= 18.0 * dt;
+            this.position.y += this.velocity.y * dt;
+            if (this.position.y <= groundY) {
+              this.position.y = groundY;
+              this.velocity.y = 0;
+              this.isGrounded = true;
+            }
+          } else {
+            // Snap to ground or step up small elevation
+            if (groundY - this.position.y < 0.35) {
+              this.position.y = groundY;
+              this.velocity.y = 0;
+              this.isGrounded = true;
+            }
+          }
+
+          // If fallen into void / lava, restart at checkpoint
+          if (this.position.y < -4) {
+            takeDamage(1, "Düştün! Dikkatli adımlar at!");
+          }
+        }
+
+        // Update held turnip position if carrying one
+        if (this.heldObject) {
+          this.heldObject.mesh.position.set(this.position.x, this.position.y + 1.6, this.position.z);
+        }
+      }
+
+      checkWallCollision(x, y, z) {
+        const pRadius = 0.35;
+        const pHeight = 1.0;
+        for (const col of colliders) {
+          // Check collision if overlapping bounding box in 3D
+          if (
+            x + pRadius > col.min.x && x - pRadius < col.max.x &&
+            z + pRadius > col.min.z && z - pRadius < col.max.z &&
+            y + pHeight > col.min.y + 0.3 && y < col.max.y - 0.1
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      getGroundY(x, y, z) {
+        let highest = -999;
+        const pRadius = 0.28;
+
+        // Check static block colliders
+        for (const col of colliders) {
+          if (
+            x + pRadius > col.min.x && x - pRadius < col.max.x &&
+            z + pRadius > col.min.z && z - pRadius < col.max.z
+          ) {
+            if (col.max.y <= y + 0.45 && col.max.y > highest) {
+              highest = col.max.y;
+            }
+          }
+        }
+
+        // Check moving platforms
+        for (const plat of movingPlatforms) {
+          const pMin = plat.mesh.position.clone().add(plat.boxMin);
+          const pMax = plat.mesh.position.clone().add(plat.boxMax);
+          if (
+            x + pRadius > pMin.x && x - pRadius < pMax.x &&
+            z + pRadius > pMin.z && z - pRadius < pMax.z
+          ) {
+            if (pMax.y <= y + 0.45 && pMax.y > highest) {
+              highest = pMax.y;
+            }
+          }
+        }
+
+        return highest === -999 ? -10 : highest;
+      }
+    }
+
+    const player = new CaptainToad();
+
+    /* ==========================================================================
+       5. LEVEL DEFINITIONS (DIORAMA BLOCKS & PUZZLES)
+       ========================================================================== */
+    const LEVELS = [
+      {
+        id: 0,
+        title: "Bölüm 1: Hazine Tepesi",
+        spawn: { x: 0, y: 1.0, z: 3.5 },
+        description: "Merdivenleri tırman, basınç düğmesine bas ve 3 mavi elması topla!",
+        build: function() {
+          // Base 8x8 Island
+          addBlock(0, 0, 0, 8, 1, 8, matGrass);
+          addBlock(0, -1, 0, 8, 1, 8, matStone);
+
+          // Second Tier (6x5 hill)
+          addBlock(0, 1.5, -0.5, 6, 2, 5, matStone);
+          addBlock(0, 2.55, -0.5, 6, 0.1, 5, matGrass);
+
+          // Third Tier (Tower on right back)
+          addBlock(1.5, 4.0, -1.5, 3, 3, 3, matStone);
+          addBlock(1.5, 5.55, -1.5, 3, 0.1, 3, matGrass);
+
+          // Tunnel under 2nd Tier (Front to Back)
+          // Ladders:
+          // Ladder 1: Ground to Tier 2 (Front side)
+          addLadder(-1.5, 1.5, 2.05, 0.9, 2.1, new THREE.Vector3(0, 0, 1));
+          
+          // Ladder 2: Tier 2 to Tier 3 (Tower side)
+          addLadder(0.2, 4.0, -1.5, 0.8, 3.1, new THREE.Vector3(-1, 0, 0));
+
+          // Retractable Bridge / Gate mechanism
+          const bridge = addBlock(-1.5, 2.5, -1.5, 2.5, 0.25, 1.8, matWood);
+          bridge.position.x = -4.5; // Starts tucked away
+          
+          // Pressure Switch on Tier 2 left side
+          addSwitch(-1.8, 2.65, 0.8, () => {
+            showToast("Gizli Köprü Uzandı! 🌉");
+            sound.switchClick();
+            // Animate bridge sliding into place
+            new TWEEN_Simple(bridge.position, { x: -1.5 }, 800);
+          });
+
+          // Pluck Sprouts (Turnip)
+          addPluckSprout(2.2, 1.0, 2.5);
+          addPluckSprout(-2.5, 1.0, 2.0);
+
+          // Shy Guy patrolling on Tier 2
+          addEnemy(-1.0, 2.6, 0.0, 1.5, 2.6, 0.0, 1.4);
+
+          // Collectibles
+          // Gem 1: Hidden on back side of tier 1
+          addGem(-2.8, 1.8, -3.2, 0);
+          // Gem 2: On top of tree / ledge on left
+          addGem(-3.2, 1.8, 1.5, 1);
+          // Gem 3: High alcove on tower
+          addGem(1.5, 4.2, -3.1, 2);
+
+          // Coins around
+          addCoin(0, 1.5, 3.2);
+          addCoin(-0.8, 1.5, 3.2);
+          addCoin(0.8, 1.5, 3.2);
+          addCoin(1.5, 3.2, 1.2);
+          addCoin(1.5, 3.2, 0.5);
+
+          // Power Star on top of tower!
+          addPowerStar(1.5, 6.4, -1.5);
+        }
+      },
+      {
+        id: 1,
+        title: "Bölüm 2: Antik Harabeler",
+        spawn: { x: -3.0, y: 1.0, z: 3.0 },
+        description: "Tünellerden geç, devriye gezen düşmanları şalgamla alt et!",
+        build: function() {
+          // Sandy ancient base
+          addBlock(0, 0, 0, 9, 1, 9, matSand);
+
+          // Ancient Ruin Walls with inner corridor
+          addBlock(-2, 1.5, -1, 3, 2, 5, matSand);
+          addBlock(2, 1.5, -1, 3, 2, 5, matSand);
+          // Roof connecting walls
+          addBlock(0, 2.7, -1, 7, 0.4, 5, matSand);
+
+          // Higher Ancient Pyramid Tower in center back
+          addBlock(0, 4.2, -1.5, 4, 2.6, 4, matSand);
+
+          // Moving Platform Elevator (Vertical)
+          addMovingPlatform(
+            3.5, 1.0, 2.5, 1.6, 0.25, 1.6, matWood,
+            new THREE.Vector3(3.5, 1.0, 2.5),
+            new THREE.Vector3(3.5, 3.0, 2.5),
+            1.8
+          );
+
+          // Ladders
+          addLadder(-2.0, 3.5, -1.5, 0.8, 2.2, new THREE.Vector3(0, 0, 1));
+          addLadder(0, 4.8, 0.55, 0.8, 1.6, new THREE.Vector3(0, 0, 1));
+
+          // Pluck Sprouts
+          addPluckSprout(-3.2, 1.0, 1.5);
+          addPluckSprout(0, 1.0, 3.2);
+          addPluckSprout(2.8, 1.0, -3.0);
+
+          // Enemies: 2 Patrolling Shy Guys
+          addEnemy(-3.2, 1.0, -0.5, -3.2, 1.0, -3.2, 1.6);
+          addEnemy(-1.2, 3.0, -1.0, 1.2, 3.0, -1.0, 1.8);
+
+          // Gems
+          addGem(0, 1.6, -1.0, 0);       // Inside dark tunnel
+          addGem(3.5, 3.8, 2.5, 1);       // At elevator top
+          addGem(-3.0, 3.2, -3.2, 2);     // Far corner behind pillar
+
+          // Coins
+          addCoin(-1.5, 1.5, 3.0);
+          addCoin(1.5, 1.5, 3.0);
+          addCoin(0, 3.5, -1.0);
+          addCoin(0, 3.5, -2.0);
+
+          // Power Star
+          addPowerStar(0, 6.2, -1.5);
+        }
+      },
+      {
+        id: 2,
+        title: "Bölüm 3: Lav Kalesi",
+        spawn: { x: 0, y: 1.0, z: 3.5 },
+        description: "Lavların üzerindeki hareketli platformları aş ve kalenin tepesine tırman!",
+        build: function() {
+          // Floating castle pillars over lava pool
+          // Lava base visual
+          const lavaGeo = new THREE.PlaneGeometry(16, 16);
+          lavaGeo.rotateX(-Math.PI / 2);
+          const lavaMat = new THREE.MeshBasicMaterial({ color: 0xe55039 });
+          const lavaMesh = new THREE.Mesh(lavaGeo, lavaMat);
+          lavaMesh.position.y = -0.5;
+          levelGroup.add(lavaMesh);
+
+          // Pillar 1: Start platform
+          addBlock(0, 0.5, 3.5, 3, 1, 3, matVolcano);
+
+          // Moving platform across lava
+          addMovingPlatform(
+            0, 1.0, 1.5, 2.0, 0.3, 2.0, matWood,
+            new THREE.Vector3(0, 1.0, 2.0),
+            new THREE.Vector3(0, 1.0, -1.0),
+            1.6
+          );
+
+          // Pillar 2: Central Citadel
+          addBlock(0, 2.0, -2.5, 4.5, 4, 3.5, matVolcano);
+          addBlock(0, 4.05, -2.5, 4.5, 0.1, 3.5, matGrass);
+
+          // High Tower on Central Citadel
+          addBlock(1.2, 6.0, -2.5, 2, 4, 2, matVolcano);
+
+          // Floating Island on Left
+          addBlock(-3.5, 2.5, -0.5, 2.5, 1, 2.5, matVolcano);
+
+          // Oscillating bridge between left island and central citadel
+          addMovingPlatform(
+            -2.0, 2.8, -1.5, 1.6, 0.25, 1.6, matWood,
+            new THREE.Vector3(-2.2, 2.8, -1.5),
+            new THREE.Vector3(-2.2, 2.8, 0.5),
+            2.0
+          );
+
+          // Ladders
+          addLadder(-1.0, 3.0, -0.7, 0.8, 2.0, new THREE.Vector3(0, 0, 1));
+          addLadder(0.2, 6.5, -2.5, 0.8, 3.2, new THREE.Vector3(-1, 0, 0));
+
+          // Switch on Left Island that opens high gateway
+          addSwitch(-3.5, 3.15, -0.5, () => {
+            showToast("Gizli Geçit Açıldı! 🔓");
+            sound.switchClick();
+          });
+
+          // Pluck Sprouts
+          addPluckSprout(0.8, 1.1, 3.5);
+          addPluckSprout(-0.8, 4.15, -2.5);
+
+          // Dangerous Enemies
+          addEnemy(-1.2, 4.1, -3.2, 1.2, 4.1, -3.2, 2.0);
+
+          // Gems
+          addGem(-3.5, 3.8, -0.5, 0);     // Left island
+          addGem(0, 2.0, -0.6, 1);        // Lower ledge behind ladder
+          addGem(-1.8, 4.8, -2.5, 2);     // Castle battlement
+
+          // Coins
+          addCoin(0, 1.2, 3.5);
+          addCoin(0, 1.5, 0.5);
+          addCoin(-1.0, 4.5, -2.0);
+
+          // Star on Highest Castle Spire
+          addPowerStar(1.2, 8.8, -2.5);
+        }
+      }
+    ];
+
+    /* ==========================================================================
+       6. HELPER BUILDER FUNCTIONS
+       ========================================================================== */
+    function addBlock(x, y, z, w, h, d, material) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      levelGroup.add(mesh);
+
+      const box = new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(x, y, z),
+        new THREE.Vector3(w, h, d)
+      );
+      colliders.push(box);
+      return mesh;
+    }
+
+    function addLadder(x, y, z, w, h, normalDirection) {
+      const ladderGroup = new THREE.Group();
+      ladderGroup.position.set(x, y, z);
+
+      const rungs = Math.floor(h * 3.5);
+      const rStep = h / rungs;
+
+      for (let i = 0; i < rungs; i++) {
+        const rungGeo = new THREE.CylinderGeometry(0.04, 0.04, w, 8);
+        rungGeo.rotateZ(Math.PI / 2);
+        const rung = new THREE.Mesh(rungGeo, matLadder);
+        rung.position.y = -h / 2 + i * rStep + rStep / 2;
+        ladderGroup.add(rung);
+      }
+
+      // Vertical side poles
+      const poleGeo = new THREE.CylinderGeometry(0.05, 0.05, h, 8);
+      const leftPole = new THREE.Mesh(poleGeo, matLadder);
+      leftPole.position.x = -w / 2;
+      const rightPole = new THREE.Mesh(poleGeo, matLadder);
+      rightPole.position.x = w / 2;
+      ladderGroup.add(leftPole);
+      ladderGroup.add(rightPole);
+
+      levelGroup.add(ladderGroup);
+
+      // Register ladder zone
+      ladders.push({
+        center: new THREE.Vector3(x, y, z),
+        direction: normalDirection.clone().normalize(),
+        box: new THREE.Box3(
+          new THREE.Vector3(x - w / 2 - 0.2, y - h / 2, z - 0.3),
+          new THREE.Vector3(x + w / 2 + 0.2, y + h / 2 + 0.2, z + 0.3)
+        )
+      });
+    }
+
+    function addSwitch(x, y, z, onActivate) {
+      const baseGeo = new THREE.CylinderGeometry(0.5, 0.55, 0.1, 16);
+      const base = new THREE.Mesh(baseGeo, matStone);
+      base.position.set(x, y - 0.05, z);
+      levelGroup.add(base);
+
+      const buttonGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.15, 16);
+      const button = new THREE.Mesh(buttonGeo, matSwitchOff);
+      button.position.set(x, y + 0.05, z);
+      levelGroup.add(button);
+
+      interactiveSwitches.push({
+        position: new THREE.Vector3(x, y, z),
+        mesh: button,
+        activated: false,
+        activate: () => {
+          button.material = matSwitchOn;
+          button.position.y = y - 0.02; // pressed down
+          onActivate();
+        }
+      });
+    }
+
+    function addMovingPlatform(x, y, z, w, h, d, material, pA, pB, speed) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      levelGroup.add(mesh);
+
+      const plat = {
+        mesh: mesh,
+        pA: pA,
+        pB: pB,
+        speed: speed,
+        t: 0,
+        boxMin: new THREE.Vector3(-w / 2, -h / 2, -d / 2),
+        boxMax: new THREE.Vector3(w / 2, h / 2, d / 2),
+        prevPos: mesh.position.clone()
+      };
+      movingPlatforms.push(plat);
+    }
+
+    function addPluckSprout(x, y, z) {
+      const sproutGroup = new THREE.Group();
+      sproutGroup.position.set(x, y, z);
+
+      // Little green leaves coming from ground
+      const leafGeo = new THREE.ConeGeometry(0.12, 0.35, 6);
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0x2ed573 });
+      for (let i = 0; i < 3; i++) {
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.rotation.z = 0.4;
+        leaf.rotation.y = (i * Math.PI * 2) / 3;
+        leaf.position.y = 0.12;
+        sproutGroup.add(leaf);
+      }
+      levelGroup.add(sproutGroup);
+
+      pluckSprouts.push({
+        position: new THREE.Vector3(x, y, z),
+        group: sproutGroup,
+        plucked: false
+      });
+    }
+
+    function addCoin(x, y, z) {
+      const geo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16);
+      geo.rotateX(Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, matGold);
+      mesh.position.set(x, y + 0.3, z);
+      levelGroup.add(mesh);
+
+      collectibles.push({
+        type: 'coin',
+        mesh: mesh,
+        collected: false,
+        update: (dt) => {
+          mesh.rotation.y += 2.5 * dt;
+          mesh.position.y += Math.sin(Date.now() * 0.006) * 0.002;
+        }
+      });
+    }
+
+    function addGem(x, y, z, gemIndex) {
+      const geo = new THREE.OctahedronGeometry(0.38, 0);
+      const mesh = new THREE.Mesh(geo, matGem);
+      mesh.position.set(x, y + 0.4, z);
+      mesh.castShadow = true;
+      levelGroup.add(mesh);
+
+      // Sparkle light around gem
+      const pLight = new THREE.PointLight(0x0984e3, 0.8, 3);
+      pLight.position.set(x, y + 0.4, z);
+      levelGroup.add(pLight);
+
+      collectibles.push({
+        type: 'gem',
+        index: gemIndex,
+        mesh: mesh,
+        light: pLight,
+        collected: false,
+        update: (dt) => {
+          mesh.rotation.y += 1.8 * dt;
+          mesh.rotation.x = Math.sin(Date.now() * 0.004) * 0.3;
+          mesh.position.y += Math.sin(Date.now() * 0.005) * 0.003;
+        }
+      });
+    }
+
+    function addPowerStar(x, y, z) {
+      const starGroup = new THREE.Group();
+      starGroup.position.set(x, y, z);
+
+      // Star 3D shape created with intersecting icosahedron / extrude
+      const geo1 = new THREE.TetrahedronGeometry(0.55, 0);
+      const geo2 = new THREE.TetrahedronGeometry(0.55, 0);
+      geo2.rotateZ(Math.PI);
+      const starMesh1 = new THREE.Mesh(geo1, matStar);
+      const starMesh2 = new THREE.Mesh(geo2, matStar);
+      starGroup.add(starMesh1);
+      starGroup.add(starMesh2);
+
+      // Cute Eyes on Star!
+      const eyeGeo = new THREE.SphereGeometry(0.04, 8, 8);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e272e });
+      const e1 = new THREE.Mesh(eyeGeo, eyeMat);
+      e1.position.set(0.12, 0.05, 0.35);
+      const e2 = new THREE.Mesh(eyeGeo, eyeMat);
+      e2.position.set(-0.12, 0.05, 0.35);
+      starGroup.add(e1);
+      starGroup.add(e2);
+
+      levelGroup.add(starGroup);
+
+      // Glowing spotlight for star
+      const starLight = new THREE.PointLight(0xfffa65, 2.0, 6);
+      starLight.position.set(x, y, z);
+      levelGroup.add(starLight);
+
+      collectibles.push({
+        type: 'star',
+        group: starGroup,
+        light: starLight,
+        collected: false,
+        update: (dt) => {
+          starGroup.rotation.y += 2.0 * dt;
+          starGroup.position.y = y + Math.sin(Date.now() * 0.005) * 0.2;
+        }
+      });
+    }
+
+    function addEnemy(x1, y1, z1, x2, y2, z2, speed) {
+      const enemyGroup = new THREE.Group();
+      enemyGroup.position.set(x1, y1, z1);
+
+      // Cute Shy-Guy style mask & body
+      const bodyGeo = new THREE.CylinderGeometry(0.3, 0.36, 0.6, 12);
+      const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff3838 });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.3;
+      enemyGroup.add(body);
+
+      // White Mask
+      const maskGeo = new THREE.SphereGeometry(0.24, 12, 12);
+      maskGeo.scale(1, 1.2, 0.5);
+      const maskMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const mask = new THREE.Mesh(maskGeo, maskMat);
+      mask.position.set(0, 0.42, 0.25);
+      enemyGroup.add(mask);
+
+      // Mask eyeholes
+      const eyeGeo = new THREE.SphereGeometry(0.04, 8, 8);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      const e1 = new THREE.Mesh(eyeGeo, eyeMat);
+      e1.position.set(0.08, 0.46, 0.36);
+      const e2 = new THREE.Mesh(eyeGeo, eyeMat);
+      e2.position.set(-0.08, 0.46, 0.36);
+      enemyGroup.add(e1);
+      enemyGroup.add(e2);
+
+      levelGroup.add(enemyGroup);
+
+      enemies.push({
+        group: enemyGroup,
+        pA: new THREE.Vector3(x1, y1, z1),
+        pB: new THREE.Vector3(x2, y2, z2),
+        speed: speed,
+        t: 0,
+        alive: true
+      });
+    }
+
+    /* Simple interpolation tween */
+    class TWEEN_Simple {
+      constructor(obj, target, duration) {
+        this.obj = obj;
+        this.start = { ...obj };
+        this.target = target;
+        this.duration = duration;
+        this.startTime = Date.now();
+        this.active = true;
+        activeTweens.push(this);
+      }
+      update() {
+        const elapsed = Date.now() - this.startTime;
+        const p = Math.min(1, elapsed / this.duration);
+        const ease = p * (2 - p); // easeOutQuad
+        for (const k in this.target) {
+          this.obj[k] = this.start[k] + (this.target[k] - this.start[k]) * ease;
+        }
+        if (p >= 1) this.active = false;
+      }
+    }
+    const activeTweens = [];
+
+    /* ==========================================================================
+       7. INPUT HANDLING (KEYBOARD, MOUSE, TOUCH)
+       ========================================================================== */
+    const keys = { w: false, a: false, s: false, d: false, q: false, e: false, space: false };
+
+    window.addEventListener('keydown', (e) => {
+      sound.ensureResume();
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') keys.w = true;
+      if (k === 's' || k === 'arrowdown') keys.s = true;
+      if (k === 'a' || k === 'arrowleft') keys.a = true;
+      if (k === 'd' || k === 'arrowright') keys.d = true;
+      if (k === 'q') targetSpherical.theta -= Math.PI / 4;
+      if (k === 'e') targetSpherical.theta += Math.PI / 4;
+      if (k === 'r') resetCamera();
+      if (k === ' ') {
+        e.preventDefault();
+        handleActionPluckOrThrow();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'arrowup') keys.w = false;
+      if (k === 's' || k === 'arrowdown') keys.s = false;
+      if (k === 'a' || k === 'arrowleft') keys.a = false;
+      if (k === 'd' || k === 'arrowright') keys.d = false;
+    });
+
+    // Mouse drag orbital camera
+    const canvasContainer = document.getElementById('canvas-container');
+    
+    canvasContainer.addEventListener('mousedown', (e) => {
+      sound.ensureResume();
+      isDragging = true;
+      previousMousePosition = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const deltaX = e.clientX - previousMousePosition.x;
+      const deltaY = e.clientY - previousMousePosition.y;
+
+      targetSpherical.theta -= deltaX * 0.008;
+      targetSpherical.phi -= deltaY * 0.006;
+      targetSpherical.phi = Math.max(0.2, Math.min(Math.PI / 2.05, targetSpherical.phi));
+
+      previousMousePosition = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('mouseup', () => isDragging = false);
+
+    // Zoom with scroll wheel
+    window.addEventListener('wheel', (e) => {
+      targetSpherical.radius += e.deltaY * 0.02;
+      targetSpherical.radius = Math.max(12, Math.min(32, targetSpherical.radius));
+    });
+
+    // Touch support for mobile camera drag
+    let touchStartPos = { x: 0, y: 0 };
+    canvasContainer.addEventListener('touchstart', (e) => {
+      sound.ensureResume();
+      if (e.touches.length === 1) {
+        touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    canvasContainer.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1) {
+        const deltaX = e.touches[0].clientX - touchStartPos.x;
+        const deltaY = e.touches[0].clientY - touchStartPos.y;
+
+        targetSpherical.theta -= deltaX * 0.007;
+        targetSpherical.phi -= deltaY * 0.005;
+        targetSpherical.phi = Math.max(0.2, Math.min(Math.PI / 2.05, targetSpherical.phi));
+
+        touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    // Mobile D-Pad Virtual buttons
+    function bindTouchButton(elId, onDown, onUp) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        sound.ensureResume();
+        onDown();
+      });
+      el.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        onUp();
+      });
+      el.addEventListener('pointerleave', onUp);
+    }
+
+    bindTouchButton('dpad-up', () => keys.w = true, () => keys.w = false);
+    bindTouchButton('dpad-down', () => keys.s = true, () => keys.s = false);
+    bindTouchButton('dpad-left', () => keys.a = true, () => keys.a = false);
+    bindTouchButton('dpad-right', () => keys.d = true, () => keys.d = false);
+    document.getElementById('btn-mobile-pluck').addEventListener('click', handleActionPluckOrThrow);
+
+    // Camera Quick Control buttons
+    document.getElementById('cam-left').addEventListener('click', () => targetSpherical.theta -= Math.PI / 4);
+    document.getElementById('cam-right').addEventListener('click', () => targetSpherical.theta += Math.PI / 4);
+    document.getElementById('cam-reset').addEventListener('click', resetCamera);
+    document.getElementById('cam-zoom-in').addEventListener('click', () => {
+      targetSpherical.radius = Math.max(12, targetSpherical.radius - 3);
+    });
+    document.getElementById('cam-zoom-out').addEventListener('click', () => {
+      targetSpherical.radius = Math.min(32, targetSpherical.radius + 3);
+    });
+
+    function resetCamera() {
+      targetSpherical.theta = Math.PI / 4;
+      targetSpherical.phi = Math.PI / 3.2;
+      targetSpherical.radius = 20;
+    }
+
+    /* Pluck or Throw Mechanic */
+    function handleActionPluckOrThrow() {
+      if (isGameOver || isLevelWon) return;
+
+      // If already holding a turnip: Throw it!
+      if (player.heldObject) {
+        sound.throwTurnip();
+        const throwDir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.group.rotation.y);
+        
+        activeTurnips.push({
+          mesh: player.heldObject.mesh,
+          pos: player.heldObject.mesh.position.clone(),
+          velocity: throwDir.clone().multiplyScalar(10).add(new THREE.Vector3(0, 3, 0)),
+          alive: true
+        });
+        player.heldObject = null;
+        return;
+      }
+
+      // Check if near an unplucked sprout
+      for (const sprout of pluckSprouts) {
+        if (!sprout.plucked && player.position.distanceTo(sprout.position) < 1.1) {
+          sprout.plucked = true;
+          sprout.group.visible = false;
+          sound.pluck();
+          showToast("Şalgam Kopardın! 🥕 (Tekrar basarak fırlat)");
+
+          // Create cute Turnip mesh
+          const turnipGroup = new THREE.Group();
+          const turnipBody = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 12, 12),
+            new THREE.MeshLambertMaterial({ color: 0xfff0f5 })
+          );
+          turnipBody.scale.set(1, 1.2, 1);
+          turnipGroup.add(turnipBody);
+
+          // Turnip face (cute sleepy eyes)
+          const faceGeo = new THREE.SphereGeometry(0.04, 8, 8);
+          const faceMat = new THREE.MeshBasicMaterial({ color: 0x2f3542 });
+          const eyeL = new THREE.Mesh(faceGeo, faceMat);
+          eyeL.position.set(0.08, 0.05, 0.26);
+          const eyeR = new THREE.Mesh(faceGeo, faceMat);
+          eyeR.position.set(-0.08, 0.05, 0.26);
+          turnipGroup.add(eyeL);
+          turnipGroup.add(eyeR);
+
+          // Green leaves on turnip
+          const lGeo = new THREE.ConeGeometry(0.09, 0.28, 6);
+          const lMat = new THREE.MeshLambertMaterial({ color: 0x2ed573 });
+          const leaf1 = new THREE.Mesh(lGeo, lMat);
+          leaf1.position.y = 0.35;
+          leaf1.rotation.z = 0.3;
+          turnipGroup.add(leaf1);
+
+          scene.add(turnipGroup);
+          player.heldObject = { mesh: turnipGroup };
+          break;
+        }
+      }
+    }
+
+    /* ==========================================================================
+       8. GAME LOGIC, PARTICLES & LEVEL LIFECYCLE
+       ========================================================================== */
+    function loadLevel(index) {
+      currentLevelIndex = index;
+      closeModals();
+
+      // Clear existing level objects from scene
+      while (levelGroup.children.length > 0) {
+        levelGroup.remove(levelGroup.children[0]);
+      }
+      for (const turnip of activeTurnips) {
+        scene.remove(turnip.mesh);
+      }
+
+      colliders = [];
+      ladders = [];
+      collectibles = [];
+      interactiveSwitches = [];
+      movingPlatforms = [];
+      pluckSprouts = [];
+      activeTurnips = [];
+      enemies = [];
+      activeTweens.length = 0;
+
+      // Reset stats
+      coinsCollected = 0;
+      gemsCollected = [false, false, false];
+      playerHealth = 3;
+      isGameOver = false;
+      isLevelWon = false;
+
+      updateHUD();
+
+      const lvl = LEVELS[currentLevelIndex];
+      document.getElementById('level-title-display').innerText = lvl.title;
+      document.getElementById('tip-text').innerHTML = `💡 <b>Hedef:</b> ${lvl.description}`;
+
+      // Build level geometry
+      lvl.build();
+
+      // Reset Toad player position
+      player.reset(lvl.spawn.x, lvl.spawn.y, lvl.spawn.z);
+
+      resetCamera();
+      showToast(`${lvl.title} Başladı!`);
+      sound.startBGM();
+    }
+
+    function takeDamage(amount, msg) {
+      if (isGameOver || isLevelWon) return;
+      playerHealth -= amount;
+      sound.hurt();
+      updateHUD();
+
+      if (playerHealth <= 0) {
+        isGameOver = true;
+        showToast("Canın Bitti! Bölüm Baştan Başlatılıyor...");
+        setTimeout(() => {
+          loadLevel(currentLevelIndex);
+        }, 1200);
+      } else {
+        showToast(msg || "Dikkat! Can kaybettin!");
+        // Respawn at level start
+        const lvl = LEVELS[currentLevelIndex];
+        player.reset(lvl.spawn.x, lvl.spawn.y, lvl.spawn.z);
+      }
+    }
+
+    function createParticleBurst(x, y, z, colorHex, count = 16) {
+      const pGroup = new THREE.Group();
+      pGroup.position.set(x, y, z);
+      const pGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      const pMat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+      const particles = [];
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(pGeo, pMat);
+        pGroup.add(mesh);
+        particles.push({
+          mesh: mesh,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 6,
+            Math.random() * 6 + 2,
+            (Math.random() - 0.5) * 6
+          )
+        });
+      }
+      scene.add(pGroup);
+
+      particleSystems.push({
+        group: pGroup,
+        particles: particles,
+        age: 0,
+        maxAge: 0.8
+      });
+    }
+
+    function winLevel() {
+      if (isLevelWon) return;
+      isLevelWon = true;
+      sound.starFanfare();
+
+      createParticleBurst(player.position.x, player.position.y + 1, player.position.z, 0xffa502, 30);
+      createParticleBurst(player.position.x, player.position.y + 2, player.position.z, 0x1e90ff, 30);
+
+      // Celebrate animation
+      player.hat.position.y += 0.3;
+
+      setTimeout(() => {
+        document.getElementById('modal-gem-1').className = `modal-gem-icon ${gemsCollected[0] ? 'lit' : ''}`;
+        document.getElementById('modal-gem-2').className = `modal-gem-icon ${gemsCollected[1] ? 'lit' : ''}`;
+        document.getElementById('modal-gem-3').className = `modal-gem-icon ${gemsCollected[2] ? 'lit' : ''}`;
+
+        document.getElementById('victory-message').innerText = 
+          `Tebrikler! ${coinsCollected} altın ve ${gemsCollected.filter(Boolean).length}/3 elmas topladın!`;
+
+        document.getElementById('victory-modal').classList.add('active');
+      }, 1000);
+    }
+
+    function updateHUD() {
+      document.getElementById('coin-counter').innerText = coinsCollected;
+      document.getElementById('gem-1').className = `gem-slot ${gemsCollected[0] ? 'collected' : ''}`;
+      document.getElementById('gem-2').className = `gem-slot ${gemsCollected[1] ? 'collected' : ''}`;
+      document.getElementById('gem-3').className = `gem-slot ${gemsCollected[2] ? 'collected' : ''}`;
+
+      let heartsHtml = '';
+      for (let i = 0; i < 3; i++) {
+        heartsHtml += i < playerHealth ? '<span>❤️</span>' : '<span style="opacity:0.3">🖤</span>';
+      }
+      document.getElementById('hearts-container').innerHTML = heartsHtml;
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      toast.innerText = text;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function closeModals() {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+    }
+
+    // Modal button interactions
+    document.getElementById('btn-victory-replay').addEventListener('click', () => loadLevel(currentLevelIndex));
+    document.getElementById('btn-victory-next').addEventListener('click', () => {
+      const next = (currentLevelIndex + 1) % LEVELS.length;
+      loadLevel(next);
+    });
+    document.getElementById('btn-restart').addEventListener('click', () => loadLevel(currentLevelIndex));
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('btn-sound').innerText = muted ? '🔇' : '🔊';
+      showToast(muted ? "Sesler Kapatıldı" : "Sesler Açıldı");
+    });
+    document.getElementById('btn-levels').addEventListener('click', () => {
+      document.getElementById('level-select-modal').classList.add('active');
+    });
+    document.getElementById('btn-help').addEventListener('click', () => {
+      document.getElementById('help-modal').classList.add('active');
+    });
+
+    /* ==========================================================================
+       9. MAIN LOOP & THREE.JS INITIALIZATION
+       ========================================================================== */
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x81ecec);
+      scene.fog = new THREE.FogExp2(0x81ecec, 0.022);
+
+      // Camera
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+
+      // Renderer with soft shadow maps
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Lights: Ambient + Directional Sun + Hemispherical
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.65);
+      hemiLight.position.set(0, 20, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffaed, 0.85);
+      dirLight.position.set(12, 22, 14);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 0.5;
+      dirLight.shadow.camera.far = 50;
+      dirLight.shadow.camera.left = -12;
+      dirLight.shadow.camera.right = 12;
+      dirLight.shadow.camera.top = 12;
+      dirLight.shadow.camera.bottom = -12;
+      dirLight.shadow.bias = -0.001;
+      scene.add(dirLight);
+
+      // Add Level and Player groups to scene
+      scene.add(levelGroup);
+      scene.add(player.group);
+
+      // Window resize event
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Load First Level
+      loadLevel(0);
+    }
+
+    let lastTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      // Update Tweens
+      for (let i = activeTweens.length - 1; i >= 0; i--) {
+        activeTweens[i].update();
+        if (!activeTweens[i].active) activeTweens.splice(i, 1);
+      }
+
+      // Smooth Camera Spherical Orbit
+      cameraSpherical.theta = THREE.MathUtils.lerp(cameraSpherical.theta, targetSpherical.theta, 0.12);
+      cameraSpherical.phi = THREE.MathUtils.lerp(cameraSpherical.phi, targetSpherical.phi, 0.12);
+      cameraSpherical.radius = THREE.MathUtils.lerp(cameraSpherical.radius, targetSpherical.radius, 0.12);
+
+      // Calculate camera position around diorama center
+      camera.position.x = cameraTarget.x + cameraSpherical.radius * Math.sin(cameraSpherical.phi) * Math.sin(cameraSpherical.theta);
+      camera.position.y = cameraTarget.y + cameraSpherical.radius * Math.cos(cameraSpherical.phi);
+      camera.position.z = cameraTarget.z + cameraSpherical.radius * Math.sin(cameraSpherical.phi) * Math.cos(cameraSpherical.theta);
+      camera.lookAt(cameraTarget);
+
+      // Input direction from keyboard
+      const inputDir = new THREE.Vector3(0, 0, 0);
+      if (keys.w) inputDir.z -= 1;
+      if (keys.s) inputDir.z += 1;
+      if (keys.a) inputDir.x -= 1;
+      if (keys.d) inputDir.x += 1;
+      if (inputDir.lengthSq() > 0) inputDir.normalize();
+
+      // Camera horizontal yaw angle for movement translation
+      const cameraYaw = Math.atan2(camera.position.x - cameraTarget.x, camera.position.z - cameraTarget.z);
+
+      // Update Player
+      player.update(dt, inputDir, cameraYaw);
+
+      // Update Moving Platforms
+      for (const plat of movingPlatforms) {
+        plat.t += dt * (plat.speed * 0.5);
+        const factor = (Math.sin(plat.t) + 1) / 2; // Oscillate 0 to 1
+        const nextPos = new THREE.Vector3().lerpVectors(plat.pA, plat.pB, factor);
+        
+        // If player is standing on this platform, move player along with it
+        const deltaMove = nextPos.clone().sub(plat.mesh.position);
+        const pRadius = 0.35;
+        const pMin = plat.mesh.position.clone().add(plat.boxMin);
+        const pMax = plat.mesh.position.clone().add(plat.boxMax);
+        if (
+          player.position.x >= pMin.x - pRadius && player.position.x <= pMax.x + pRadius &&
+          player.position.z >= pMin.z - pRadius && player.position.z <= pMax.z + pRadius &&
+          Math.abs(player.position.y - pMax.y) < 0.25
+        ) {
+          player.position.add(deltaMove);
+        }
+
+        plat.mesh.position.copy(nextPos);
+      }
+
+      // Update Interactive Switches
+      for (const sw of interactiveSwitches) {
+        if (!sw.activated && player.position.distanceTo(sw.position) < 0.7) {
+          sw.activated = true;
+          sw.activate();
+        }
+      }
+
+      // Update Collectibles (Coins, Gems, Star)
+      for (const item of collectibles) {
+        if (item.collected) continue;
+        item.update(dt);
+
+        const itemPos = item.mesh ? item.mesh.position : item.group.position;
+        if (player.position.distanceTo(itemPos) < 0.85) {
+          item.collected = true;
+
+          if (item.type === 'coin') {
+            sound.coin();
+            coinsCollected++;
+            levelGroup.remove(item.mesh);
+            createParticleBurst(itemPos.x, itemPos.y, itemPos.z, 0xf1c40f, 10);
+            updateHUD();
+          } else if (item.type === 'gem') {
+            sound.gem();
+            gemsCollected[item.index] = true;
+            levelGroup.remove(item.mesh);
+            if (item.light) levelGroup.remove(item.light);
+            createParticleBurst(itemPos.x, itemPos.y, itemPos.z, 0x1e90ff, 20);
+            showToast(`Süper Elmas Bulundu! (${gemsCollected.filter(Boolean).length}/3)`);
+            updateHUD();
+          } else if (item.type === 'star') {
+            winLevel();
+          }
+        }
+      }
+
+      // Update Enemies
+      for (const en of enemies) {
+        if (!en.alive) continue;
+        en.t += dt * (en.speed * 0.4);
+        const factor = (Math.sin(en.t) + 1) / 2;
+        en.group.position.lerpVectors(en.pA, en.pB, factor);
+
+        // Face movement direction
+        const dir = new THREE.Vector3().subVectors(en.pB, en.pA);
+        const movingTowardsB = Math.cos(en.t) > 0;
+        const angle = Math.atan2(dir.x, dir.z) + (movingTowardsB ? 0 : Math.PI);
+        en.group.rotation.y = angle;
+
+        // Check collision with player
+        if (player.position.distanceTo(en.group.position) < 0.85) {
+          takeDamage(1, "Düşmana Çarptın!");
+        }
+      }
+
+      // Update Active Thrown Turnips
+      for (let i = activeTurnips.length - 1; i >= 0; i--) {
+        const turnip = activeTurnips[i];
+        turnip.velocity.y -= 14 * dt;
+        turnip.pos.add(turnip.velocity.clone().multiplyScalar(dt));
+        turnip.mesh.position.copy(turnip.pos);
+        turnip.mesh.rotation.x += 10 * dt;
+
+        // Check collision with enemies
+        for (const en of enemies) {
+          if (en.alive && turnip.pos.distanceTo(en.group.position) < 0.9) {
+            en.alive = false;
+            levelGroup.remove(en.group);
+            sound.hitEnemy();
+            showToast("Düşmanı Yendin! 💥");
+            createParticleBurst(en.group.position.x, en.group.position.y + 0.5, en.group.position.z, 0xff4757, 18);
+            turnip.alive = false;
+            break;
+          }
+        }
+
+        // Check floor or lifetime
+        if (turnip.pos.y < -3 || !turnip.alive) {
+          scene.remove(turnip.mesh);
+          activeTurnips.splice(i, 1);
+        }
+      }
+
+      // Update Particle Systems
+      for (let i = particleSystems.length - 1; i >= 0; i--) {
+        const ps = particleSystems[i];
+        ps.age += dt;
+        for (const p of ps.particles) {
+          p.vel.y -= 9.8 * dt;
+          p.mesh.position.add(p.vel.clone().multiplyScalar(dt));
+          p.mesh.scale.multiplyScalar(0.96);
+        }
+        if (ps.age > ps.maxAge) {
+          scene.remove(ps.group);
+          particleSystems.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initThree();
+      animate();
+    });
+  </script>
+</body>
+</html>

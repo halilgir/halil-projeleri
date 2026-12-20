@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2 Kişilik Süper Araba Yarışı</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+      color: #f8fafc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 10px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ef4444, #f59e0b, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    }
+
+    .top-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn:hover {
+      background: #475569;
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.5);
+    }
+
+    #game-container {
+      position: relative;
+      border: 3px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+      background: #000;
+      max-width: 980px;
+      width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #15803d;
+    }
+
+    /* Touch Controls */
+    .touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 980px;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding: 0 5px;
+      gap: 10px;
+    }
+
+    .touch-controls.visible {
+      display: flex;
+    }
+
+    .touch-panel {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .touch-title {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .touch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(2, 48px);
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .touch-btn {
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 8px;
+      color: #f8fafc;
+      font-size: 18px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .touch-btn:active {
+      background: #3b82f6;
+      border-color: #60a5fa;
+      transform: scale(0.95);
+    }
+
+    .p1-touch .touch-btn:active {
+      background: #ef4444;
+      border-color: #f87171;
+    }
+
+    .touch-nitro {
+      grid-column: span 3;
+      height: 38px;
+      background: #eab308;
+      border-color: #facc15;
+      color: #000;
+      font-size: 13px;
+      font-weight: 900;
+      border-radius: 6px;
+    }
+
+    .touch-nitro:active {
+      background: #ca8a04;
+    }
+
+    /* HUD Bar */
+    .hud-bar {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding: 8px 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .player-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .p1-badge {
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .p2-badge {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .lap-badge {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+
+    .controls-guide {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+      max-width: 800px;
+      line-height: 1.6;
+    }
+
+    .key {
+      display: inline-block;
+      background: #334155;
+      color: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      font-weight: bold;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏁 2 KİŞİLİK ARABA YARIŞI 🏁</h1>
+  </header>
+
+  <div class="top-bar">
+    <button class="btn active" id="track-1-btn" onclick="switchTrack(0)">🛣️ Klasik Asfalt</button>
+    <button class="btn" id="track-2-btn" onclick="switchTrack(1)">🏜️ Çöl Rallisi</button>
+    <button class="btn" id="track-3-btn" onclick="switchTrack(2)">🌃 Gece Şehri</button>
+    <button class="btn" onclick="resetRace()">🔄 Yeniden Başlat (R)</button>
+    <button class="btn" id="sound-btn" onclick="toggleSound()">🔊 Ses: Açık</button>
+    <button class="btn" id="touch-toggle-btn" onclick="toggleTouchControls()">📱 Dokunmatik Tuşlar</button>
+  </div>
+
+  <div id="game-container">
+    <canvas id="raceCanvas" width="980" height="580"></canvas>
+  </div>
+
+  <div class="hud-bar">
+    <div class="player-card">
+      <div class="p1-badge">🔴 1. OYUNCU (Kırmızı)</div>
+      <div id="p1-hud" class="lap-badge">Tur: 1/3</div>
+      <div id="p1-speed" style="color: #cbd5e1; font-size: 12px;">0 km/s</div>
+    </div>
+
+    <div style="font-weight: 800; color: #f59e0b; font-size: 16px;" id="race-status">
+      BAŞLAMAK İÇİN GAZA BAS!
+    </div>
+
+    <div class="player-card">
+      <div id="p2-speed" style="color: #cbd5e1; font-size: 12px;">0 km/s</div>
+      <div id="p2-hud" class="lap-badge">Tur: 1/3</div>
+      <div class="p2-badge">🔵 2. OYUNCU (Mavi)</div>
+    </div>
+  </div>
+
+  <div class="controls-guide">
+    🔴 <b>1. Oyuncu:</b> <span class="key">W</span> Gaz &nbsp;|&nbsp; <span class="key">S</span> Fren/Geri &nbsp;|&nbsp; <span class="key">A</span> Sola &nbsp;|&nbsp; <span class="key">D</span> Sağa &nbsp;|&nbsp; <span class="key">Shift</span> Turbo Nitro<br>
+    🔵 <b>2. Oyuncu:</b> <span class="key">↑</span> Gaz &nbsp;|&nbsp; <span class="key">↓</span> Fren/Geri &nbsp;|&nbsp; <span class="key">←</span> Sola &nbsp;|&nbsp; <span class="key">→</span> Sağa &nbsp;|&nbsp; <span class="key">Enter</span> Turbo Nitro
+  </div>
+
+  <!-- Dokunmatik Kontroller (Mobil ve Tabletler İçin) -->
+  <div class="touch-controls" id="touch-controls-container">
+    <!-- 1. Oyuncu Tuşları -->
+    <div class="touch-panel p1-touch">
+      <div class="touch-title" style="color: #ef4444;">🔴 1. OYUNCU</div>
+      <div class="touch-grid">
+        <div></div>
+        <button class="touch-btn" id="btn-p1-w">W</button>
+        <div></div>
+        <button class="touch-btn" id="btn-p1-a">A</button>
+        <button class="touch-btn" id="btn-p1-s">S</button>
+        <button class="touch-btn" id="btn-p1-d">D</button>
+        <button class="touch-nitro" id="btn-p1-nitro">⚡ NITRO</button>
+      </div>
+    </div>
+
+    <!-- 2. Oyuncu Tuşları -->
+    <div class="touch-panel">
+      <div class="touch-title" style="color: #38bdf8;">🔵 2. OYUNCU</div>
+      <div class="touch-grid">
+        <div></div>
+        <button class="touch-btn" id="btn-p2-up">▲</button>
+        <div></div>
+        <button class="touch-btn" id="btn-p2-left">◀</button>
+        <button class="touch-btn" id="btn-p2-down">▼</button>
+        <button class="touch-btn" id="btn-p2-right">▶</button>
+        <button class="touch-nitro" id="btn-p2-nitro">⚡ NITRO</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- SES SİSTEMİ (Web Audio API) ---
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      beep(freq, duration, type = 'square', vol = 0.1) {
+        if (!this.enabled || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch(e) {}
+      }
+
+      bump() {
+        this.init();
+        this.beep(90, 0.15, 'sawtooth', 0.2);
+      }
+
+      drift() {
+        this.init();
+        this.beep(220, 0.08, 'triangle', 0.08);
+      }
+
+      boost() {
+        this.init();
+        if (!this.enabled || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.3);
+          gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + 0.35);
+        } catch(e) {}
+      }
+
+      lap() {
+        this.init();
+        const notes = [440, 554, 659];
+        notes.forEach((f, i) => {
+          setTimeout(() => this.beep(f, 0.12, 'square', 0.15), i * 70);
+        });
+      }
+
+      win() {
+        this.init();
+        const notes = [523, 659, 784, 1046, 784, 1046];
+        notes.forEach((f, i) => {
+          setTimeout(() => this.beep(f, 0.18, 'triangle', 0.2), i * 110);
+        });
+      }
+
+      countdownTick() {
+        this.init();
+        this.beep(440, 0.15, 'sine', 0.2);
+      }
+
+      countdownGo() {
+        this.init();
+        this.beep(880, 0.4, 'square', 0.25);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    function toggleSound() {
+      sound.enabled = !sound.enabled;
+      document.getElementById('sound-btn').innerHTML = sound.enabled ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı';
+    }
+
+    // --- PİSTLER (TRACKS) ---
+    // Her pist: arka plan rengi, asfalt rengi, kenarlık rengi, pist sınır eğrileri, kontrol noktaları (checkpoints)
+    const TRACKS = [
+      {
+        name: 'Klasik Asfalt',
+        bg: '#166534',
+        trackColor: '#334155',
+        curbColor1: '#ef4444',
+        curbColor2: '#ffffff',
+        accentColor: '#475569',
+        width: 110,
+        waypoints: [
+          { x: 180, y: 140 },
+          { x: 500, y: 100 },
+          { x: 800, y: 140 },
+          { x: 860, y: 320 },
+          { x: 740, y: 460 },
+          { x: 520, y: 380 },
+          { x: 380, y: 460 },
+          { x: 140, y: 400 },
+          { x: 120, y: 250 }
+        ],
+        startLine: { x1: 220, y1: 70, x2: 220, y2: 210, angle: 0 },
+        p1Start: { x: 230, y: 115, angle: 0 },
+        p2Start: { x: 230, y: 165, angle: 0 },
+        boostPads: [
+          { x: 540, y: 95, w: 26, h: 40, angle: 0 },
+          { x: 760, y: 430, w: 26, h: 40, angle: 2.4 }
+        ],
+        oilSlicks: [
+          { x: 840, y: 280, r: 18 },
+          { x: 420, y: 440, r: 18 }
+        ]
+      },
+      {
+        name: 'Çöl Rallisi',
+        bg: '#b45309',
+        trackColor: '#78350f',
+        curbColor1: '#f59e0b',
+        curbColor2: '#fef3c7',
+        accentColor: '#92400e',
+        width: 115,
+        waypoints: [
+          { x: 200, y: 130 },
+          { x: 450, y: 140 },
+          { x: 620, y: 80 },
+          { x: 820, y: 160 },
+          { x: 800, y: 380 },
+          { x: 620, y: 470 },
+          { x: 450, y: 330 },
+          { x: 300, y: 470 },
+          { x: 140, y: 350 },
+          { x: 140, y: 220 }
+        ],
+        startLine: { x1: 220, y1: 65, x2: 220, y2: 205, angle: 0 },
+        p1Start: { x: 230, y: 105, angle: 0 },
+        p2Start: { x: 230, y: 155, angle: 0 },
+        boostPads: [
+          { x: 660, y: 90, w: 26, h: 40, angle: 0.4 },
+          { x: 330, y: 440, w: 26, h: 40, angle: 3.8 }
+        ],
+        oilSlicks: [
+          { x: 790, y: 260, r: 20 },
+          { x: 580, y: 440, r: 20 }
+        ]
+      },
+      {
+        name: 'Gece Şehri',
+        bg: '#090d16',
+        trackColor: '#1e293b',
+        curbColor1: '#06b6d4',
+        curbColor2: '#ec4899',
+        accentColor: '#334155',
+        width: 105,
+        waypoints: [
+          { x: 220, y: 120 },
+          { x: 500, y: 120 },
+          { x: 700, y: 120 },
+          { x: 840, y: 220 },
+          { x: 760, y: 340 },
+          { x: 840, y: 460 },
+          { x: 580, y: 460 },
+          { x: 420, y: 320 },
+          { x: 280, y: 460 },
+          { x: 120, y: 380 },
+          { x: 130, y: 220 }
+        ],
+        startLine: { x1: 240, y1: 65, x2: 240, y2: 185, angle: 0 },
+        p1Start: { x: 250, y: 100, angle: 0 },
+        p2Start: { x: 250, y: 145, angle: 0 },
+        boostPads: [
+          { x: 540, y: 120, w: 26, h: 40, angle: 0 },
+          { x: 650, y: 460, w: 26, h: 40, angle: 3.14 }
+        ],
+        oilSlicks: [
+          { x: 810, y: 260, r: 18 },
+          { x: 380, y: 360, r: 18 }
+        ]
+      }
+    ];
+
+    let currentTrackIdx = 0;
+    const TOTAL_LAPS = 3;
+
+    // --- KLAVYE DİNLENMESİ ---
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      sound.init();
+      keys[e.key.toLowerCase()] = true;
+      keys[e.code] = true;
+
+      if (e.key === 'r' || e.key === 'R') {
+        resetRace();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+      keys[e.code] = false;
+    });
+
+    // --- DOKUNMATİK TUŞLAR (MOBİL / TABLET) ---
+    function toggleTouchControls() {
+      const container = document.getElementById('touch-controls-container');
+      const btn = document.getElementById('touch-toggle-btn');
+      if (container) {
+        container.classList.toggle('visible');
+        if (btn) {
+          btn.classList.toggle('active', container.classList.contains('visible'));
+        }
+      }
+    }
+
+    // Mobil cihazsa dokunmatik kontrolleri otomatik aç
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+      setTimeout(() => {
+        const container = document.getElementById('touch-controls-container');
+        if (container) container.classList.add('visible');
+        const btn = document.getElementById('touch-toggle-btn');
+        if (btn) btn.classList.add('active');
+      }, 100);
+    }
+
+    const bindTouch = (elemId, keyName) => {
+      const el = document.getElementById(elemId);
+      if (!el) return;
+      const activate = (e) => {
+        e.preventDefault();
+        sound.init();
+        keys[keyName] = true;
+      };
+      const deactivate = (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+      };
+      el.addEventListener('touchstart', activate);
+      el.addEventListener('touchend', deactivate);
+      el.addEventListener('touchcancel', deactivate);
+      el.addEventListener('mousedown', activate);
+      el.addEventListener('mouseup', deactivate);
+      el.addEventListener('mouseleave', deactivate);
+    };
+
+    // P1 Tuşları
+    bindTouch('btn-p1-w', 'w');
+    bindTouch('btn-p1-s', 's');
+    bindTouch('btn-p1-a', 'a');
+    bindTouch('btn-p1-d', 'd');
+    bindTouch('btn-p1-nitro', 'shift');
+
+    // P2 Tuşları
+    bindTouch('btn-p2-up', 'arrowup');
+    bindTouch('btn-p2-down', 'arrowdown');
+    bindTouch('btn-p2-left', 'arrowleft');
+    bindTouch('btn-p2-right', 'arrowright');
+    bindTouch('btn-p2-nitro', 'enter');
+
+    // --- ARABA SINIFI ---
+    class Car {
+      constructor(id, name, color, accentColor, num) {
+        this.id = id;
+        this.name = name;
+        this.color = color;
+        this.accentColor = accentColor;
+        this.num = num;
+
+        this.w = 40;
+        this.h = 22;
+
+        this.x = 0;
+        this.y = 0;
+        this.angle = 0;
+        this.speed = 0;
+
+        this.maxSpeed = 6.8;
+        this.accel = 0.18;
+        this.friction = 0.965;
+        this.brake = 0.22;
+        this.turnSpeed = 0.052;
+
+        this.nitro = 100;
+        this.isBoosting = false;
+        this.boostTimer = 0;
+        this.spinTimer = 0;
+
+        this.lap = 1;
+        this.currentCheckpoint = 0;
+        this.finished = false;
+        this.finishTime = null;
+
+        this.skidmarks = [];
+      }
+
+      reset(pos) {
+        this.x = pos.x;
+        this.y = pos.y;
+        this.angle = pos.angle;
+        this.speed = 0;
+        this.nitro = 100;
+        this.isBoosting = false;
+        this.boostTimer = 0;
+        this.spinTimer = 0;
+        this.lap = 1;
+        this.currentCheckpoint = 0;
+        this.finished = false;
+        this.finishTime = null;
+        this.skidmarks = [];
+      }
+
+      update(track, input, otherCar) {
+        if (countdown > 0) return;
+
+        // Yağ tabakası dönüş etkisi
+        if (this.spinTimer > 0) {
+          this.spinTimer--;
+          this.angle += 0.25;
+          this.speed *= 0.94;
+          this.x += Math.cos(this.angle) * this.speed;
+          this.y += Math.sin(this.angle) * this.speed;
+          return;
+        }
+
+        // Çim/Pist dışı kontrolü
+        const onTrack = isPointOnTrack(this.x, this.y, track);
+        const currentMaxSpeed = onTrack ? (this.boostTimer > 0 ? this.maxSpeed * 1.45 : this.maxSpeed) : 2.5;
+
+        // Nitro / Boost
+        if (this.boostTimer > 0) {
+          this.boostTimer--;
+          this.speed = Math.min(this.speed + 0.35, currentMaxSpeed);
+        } else if (input.nitro && this.nitro > 0 && input.gas) {
+          this.nitro = Math.max(0, this.nitro - 0.7);
+          this.boostTimer = 2;
+          sound.boost();
+          addSparkle(this.x, this.y, this.angle, '#38bdf8');
+        } else if (this.nitro < 100) {
+          this.nitro = Math.min(100, this.nitro + 0.12);
+        }
+
+        // Gaz & Fren
+        if (input.gas) {
+          this.speed += this.accel;
+          if (this.speed > currentMaxSpeed) this.speed = currentMaxSpeed;
+        } else if (input.brake) {
+          this.speed -= this.brake;
+          if (this.speed < -this.maxSpeed * 0.4) this.speed = -this.maxSpeed * 0.4;
+        } else {
+          this.speed *= this.friction;
+          if (Math.abs(this.speed) < 0.05) this.speed = 0;
+        }
+
+        // Dönüş
+        if (Math.abs(this.speed) > 0.15) {
+          const dir = this.speed > 0 ? 1 : -1;
+          const turnMultiplier = onTrack ? 1 : 0.7;
+          if (input.left) {
+            this.angle -= this.turnSpeed * dir * turnMultiplier;
+            if (this.speed > 4.5 && Math.random() > 0.5) {
+              sound.drift();
+              this.addSkid();
+            }
+          }
+          if (input.right) {
+            this.angle += this.turnSpeed * dir * turnMultiplier;
+            if (this.speed > 4.5 && Math.random() > 0.5) {
+              sound.drift();
+              this.addSkid();
+            }
+          }
+        }
+
+        // Konum güncellemesi
+        this.x += Math.cos(this.angle) * this.speed;
+        this.y += Math.sin(this.angle) * this.speed;
+
+        // Pist kenar bariyerleri (Canvas sınırları)
+        if (this.x < 25) { this.x = 25; this.speed *= -0.5; sound.bump(); }
+        if (this.x > canvas.width - 25) { this.x = canvas.width - 25; this.speed *= -0.5; sound.bump(); }
+        if (this.y < 25) { this.y = 25; this.speed *= -0.5; sound.bump(); }
+        if (this.y > canvas.height - 25) { this.y = canvas.height - 25; this.speed *= -0.5; sound.bump(); }
+
+        // Boost Pad Teması
+        if (track.boostPads) {
+          for (let pad of track.boostPads) {
+            if (Math.hypot(this.x - pad.x, this.y - pad.y) < 28) {
+              this.boostTimer = 45;
+              sound.boost();
+              addSparkle(this.x, this.y, this.angle, '#f59e0b');
+            }
+          }
+        }
+
+        // Yağ Birikintisi Teması
+        if (track.oilSlicks && this.spinTimer <= 0) {
+          for (let oil of track.oilSlicks) {
+            if (Math.hypot(this.x - oil.x, this.y - oil.y) < oil.r + 10) {
+              this.spinTimer = 40;
+              sound.bump();
+              break;
+            }
+          }
+        }
+
+        // Diğer araba ile çarpışma (2 araç birbirini iter!)
+        if (otherCar) {
+          const dist = Math.hypot(this.x - otherCar.x, this.y - otherCar.y);
+          const minDist = 26;
+          if (dist < minDist && dist > 0) {
+            sound.bump();
+            const overlap = (minDist - dist) / 2;
+            const nx = (this.x - otherCar.x) / dist;
+            const ny = (this.y - otherCar.y) / dist;
+
+            this.x += nx * overlap;
+            this.y += ny * overlap;
+            otherCar.x -= nx * overlap;
+            otherCar.y -= ny * overlap;
+
+            // Hız aktarımı
+            const avgSpeed = (this.speed + otherCar.speed) * 0.45;
+            this.speed = avgSpeed;
+            otherCar.speed = avgSpeed;
+          }
+        }
+
+        // Checkpoint & Tur Kontrolü
+        this.checkCheckpoints(track);
+      }
+
+      addSkid() {
+        this.skidmarks.push({
+          x: this.x - Math.cos(this.angle) * 14,
+          y: this.y - Math.sin(this.angle) * 14,
+          alpha: 0.6
+        });
+        if (this.skidmarks.length > 50) this.skidmarks.shift();
+      }
+
+      checkCheckpoints(track) {
+        if (this.finished) return;
+
+        const nextCpIdx = (this.currentCheckpoint + 1) % track.waypoints.length;
+        const targetCp = track.waypoints[nextCpIdx];
+        const distToCp = Math.hypot(this.x - targetCp.x, this.y - targetCp.y);
+
+        if (distToCp < track.width * 0.75) {
+          this.currentCheckpoint = nextCpIdx;
+
+          // Eğer son kontrol noktasından başlangıç çizgisine geldiyse tur tamamlanır
+          if (this.currentCheckpoint === 0) {
+            this.lap++;
+            sound.lap();
+
+            if (this.lap > TOTAL_LAPS) {
+              this.finished = true;
+              this.lap = TOTAL_LAPS;
+              onPlayerFinished(this);
+            }
+          }
+        }
+      }
+
+      draw(ctx) {
+        // Lastik izleri
+        ctx.fillStyle = '#0f172a';
+        for (let skid of this.skidmarks) {
+          ctx.globalAlpha = skid.alpha;
+          ctx.beginPath();
+          ctx.arc(skid.x, skid.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          skid.alpha *= 0.985;
+        }
+        ctx.globalAlpha = 1.0;
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        // Araba Gölgesi
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillRect(-this.w / 2 + 3, -this.h / 2 + 5, this.w, this.h);
+
+        // Lastikler (4 tekerlek)
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-this.w / 2 + 4, -this.h / 2 - 3, 9, 4);
+        ctx.fillRect(this.w / 2 - 13, -this.h / 2 - 3, 9, 4);
+        ctx.fillRect(-this.w / 2 + 4, this.h / 2 - 1, 9, 4);
+        ctx.fillRect(this.w / 2 - 13, this.h / 2 - 1, 9, 4);
+
+        // Gövde (Ana Renk)
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(-this.w / 2, -this.h / 2, this.w, this.h, 6);
+        } else {
+          ctx.rect(-this.w / 2, -this.h / 2, this.w, this.h);
+        }
+        ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Yarış Şeritleri (Accent)
+        ctx.fillStyle = this.accentColor;
+        ctx.fillRect(-this.w / 2 + 2, -4, this.w - 4, 8);
+
+        // Ön & Arka Cam
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(-4, -this.h / 2 + 3, 10, this.h - 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-1, -this.h / 2 + 4, 5, this.h - 8);
+
+        // Far / Işıklar (Ön sağ/sol sarı)
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(this.w / 2 - 2, -this.h / 2 + 2, 2, 4);
+        ctx.fillRect(this.w / 2 - 2, this.h / 2 - 6, 2, 4);
+
+        // Stop Lambaları (Arka kırmızı)
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-this.w / 2, -this.h / 2 + 3, 2, 3);
+        ctx.fillRect(-this.w / 2, this.h / 2 - 6, 2, 3);
+
+        // Numara
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.num, -10, 0);
+
+        // Turbo Egzoz Alevi
+        if (this.boostTimer > 0) {
+          ctx.fillStyle = Math.random() > 0.5 ? '#f97316' : '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(-this.w / 2, -3);
+          ctx.lineTo(-this.w / 2 - 14, 0);
+          ctx.lineTo(-this.w / 2, 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // --- PİST GEOMETRİSİ VE KONTROL ---
+    function isPointOnTrack(px, py, track) {
+      const pts = track.waypoints;
+      const radius = track.width / 2;
+
+      for (let i = 0; i < pts.length; i++) {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % pts.length];
+
+        const dist = distToSegment({ x: px, y: py }, p1, p2);
+        if (dist <= radius) return true;
+      }
+      return false;
+    }
+
+    function distToSegment(p, v, w) {
+      const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+      if (l2 === 0) return Math.hypot(p.x - v.x, p.y - v.y);
+      let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(p.x - (v.x + t * (w.x - v.x)), p.y - (v.y + t * (w.y - v.y)));
+    }
+
+    // --- PARÇACIKLAR ---
+    let particles = [];
+    function addSparkle(x, y, angle, color) {
+      for (let i = 0; i < 4; i++) {
+        particles.push({
+          x: x - Math.cos(angle) * 16,
+          y: y - Math.sin(angle) * 16,
+          vx: -Math.cos(angle) * 2 + (Math.random() - 0.5) * 2,
+          vy: -Math.sin(angle) * 2 + (Math.random() - 0.5) * 2,
+          color: color,
+          size: Math.random() * 3 + 2,
+          life: 20
+        });
+      }
+    }
+
+    // --- OYUN DEĞİŞKENLERİ ---
+    const canvas = document.getElementById('raceCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const car1 = new Car(1, '1. Oyuncu (Kırmızı)', '#ef4444', '#f59e0b', '1');
+    const car2 = new Car(2, '2. Oyuncu (Mavi)', '#0284c7', '#ffffff', '2');
+
+    let countdown = 3;
+    let countdownTimer = 0;
+    let winner = null;
+    let raceStartTime = 0;
+
+    function resetRace() {
+      const track = TRACKS[currentTrackIdx];
+      car1.reset(track.p1Start);
+      car2.reset(track.p2Start);
+
+      countdown = 3;
+      countdownTimer = 60; // 1 saniye geri sayım
+      winner = null;
+      particles = [];
+      raceStartTime = Date.now();
+
+      document.getElementById('race-status').innerText = 'HAZIRLANIN!';
+      document.getElementById('race-status').style.color = '#f59e0b';
+      sound.countdownTick();
+    }
+
+    function switchTrack(idx) {
+      currentTrackIdx = idx;
+      document.querySelectorAll('.top-bar .btn').forEach((b, i) => {
+        if (i < 3) b.classList.toggle('active', i === idx);
+      });
+      resetRace();
+    }
+
+    function onPlayerFinished(car) {
+      if (!winner) {
+        winner = car;
+        sound.win();
+        document.getElementById('race-status').innerText = `🏆 ${car.name.toUpperCase()} KAZANDI! 🏆`;
+        document.getElementById('race-status').style.color = car.id === 1 ? '#ef4444' : '#38bdf8';
+
+        // Kutlama konfetileri
+        for (let i = 0; i < 60; i++) {
+          particles.push({
+            x: canvas.width / 2 + (Math.random() - 0.5) * 400,
+            y: canvas.height / 2 + (Math.random() - 0.5) * 200,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8 - 4,
+            color: ['#ef4444', '#38bdf8', '#ffd700', '#22c55e'][Math.floor(Math.random() * 4)],
+            size: Math.random() * 6 + 3,
+            life: 90
+          });
+        }
+      }
+    }
+
+    // --- PİST ÇİZİMİ ---
+    function drawTrack(ctx, track) {
+      const pts = track.waypoints;
+
+      // Çim / Arka plan
+      ctx.fillStyle = track.bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Dekoratif çim dokusu veya zemin çizgileri
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.fillRect(0, y, canvas.width, 20);
+      }
+
+      // Bordürler (Kırmızı/Beyaz Kerb)
+      ctx.strokeStyle = track.curbColor1;
+      ctx.lineWidth = track.width + 16;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = track.curbColor2;
+      ctx.lineWidth = track.width + 12;
+      ctx.setLineDash([20, 20]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Asfalt Yol
+      ctx.strokeStyle = track.trackColor;
+      ctx.lineWidth = track.width;
+      ctx.stroke();
+
+      // Orta Kesik Şerit Çizgisi
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([16, 20]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Boost Pedleri
+      if (track.boostPads) {
+        for (let pad of track.boostPads) {
+          ctx.save();
+          ctx.translate(pad.x, pad.y);
+          ctx.rotate(pad.angle);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(-pad.w / 2, -pad.h / 2, pad.w, pad.h);
+          ctx.fillStyle = '#ffffff';
+          // İleri oklar
+          ctx.beginPath();
+          ctx.moveTo(-pad.w / 2 + 4, 8);
+          ctx.lineTo(0, -10);
+          ctx.lineTo(pad.w / 2 - 4, 8);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Yağ Birikintileri
+      if (track.oilSlicks) {
+        ctx.fillStyle = '#0f172a';
+        for (let oil of track.oilSlicks) {
+          ctx.beginPath();
+          ctx.arc(oil.x, oil.y, oil.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+          ctx.beginPath();
+          ctx.arc(oil.x - 4, oil.y - 4, oil.r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+        }
+      }
+
+      // Bitiş / Başlangıç Çizgisi (Damalı Bayrak Deseni)
+      drawFinishLine(ctx, track.startLine);
+    }
+
+    function drawFinishLine(ctx, line) {
+      const step = 8;
+      const count = Math.floor(Math.abs(line.y2 - line.y1) / step);
+
+      for (let i = 0; i < count; i++) {
+        ctx.fillStyle = (i % 2 === 0) ? '#ffffff' : '#000000';
+        ctx.fillRect(line.x1 - 10, line.y1 + i * step, 10, step);
+        ctx.fillStyle = (i % 2 === 1) ? '#ffffff' : '#000000';
+        ctx.fillRect(line.x1, line.y1 + i * step, 10, step);
+      }
+    }
+
+    // --- OYUN GÜNCELLEME VE DÖNGÜSÜ ---
+    function gameLoop() {
+      const track = TRACKS[currentTrackIdx];
+
+      // Geri sayım mantığı
+      if (countdown > 0) {
+        countdownTimer--;
+        if (countdownTimer <= 0) {
+          countdown--;
+          countdownTimer = 60;
+          if (countdown > 0) {
+            sound.countdownTick();
+          } else {
+            sound.countdownGo();
+            document.getElementById('race-status').innerText = '🔥 YARIŞ BAŞLADI! 🔥';
+            document.getElementById('race-status').style.color = '#22c55e';
+          }
+        }
+      }
+
+      // Girdiler
+      const p1Input = {
+        gas: keys['w'],
+        brake: keys['s'],
+        left: keys['a'],
+        right: keys['d'],
+        nitro: keys['shift'] || keys['shiftleft'] || keys['shiftright']
+      };
+
+      const p2Input = {
+        gas: keys['arrowup'],
+        brake: keys['arrowdown'],
+        left: keys['arrowleft'],
+        right: keys['arrowright'],
+        nitro: keys['enter']
+      };
+
+      // Araç güncellemeleri
+      car1.update(track, p1Input, car2);
+      car2.update(track, p2Input, car1);
+
+      // Parçacık güncellemeleri
+      for (let p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+      }
+      particles = particles.filter(p => p.life > 0);
+
+      // Çizim
+      drawTrack(ctx, track);
+
+      car1.draw(ctx);
+      car2.draw(ctx);
+
+      // Parçacık çizimi
+      for (let p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Geri sayım ekranda büyük yazı
+      if (countdown > 0) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = '900 86px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(countdown, canvas.width / 2, canvas.height / 2);
+      }
+
+      // Kazanan Ekranı
+      if (winner) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+        ctx.fillRect(0, canvas.height / 2 - 60, canvas.width, 120);
+
+        ctx.fillStyle = winner.id === 1 ? '#ef4444' : '#38bdf8';
+        ctx.font = 'bold 36px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🏆 ${winner.name.toUpperCase()} KAZANDI! 🏆`, canvas.width / 2, canvas.height / 2 - 12);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '16px sans-serif';
+        ctx.fillText('Yeniden yarışmak için R tuşuna basın', canvas.width / 2, canvas.height / 2 + 25);
+      }
+
+      // HUD Güncellemesi
+      document.getElementById('p1-hud').innerText = `Tur: ${car1.lap}/${TOTAL_LAPS}`;
+      document.getElementById('p1-speed').innerText = `${Math.round(Math.abs(car1.speed) * 20)} km/s | Nitro: %${Math.round(car1.nitro)}`;
+
+      document.getElementById('p2-hud').innerText = `Tur: ${car2.lap}/${TOTAL_LAPS}`;
+      document.getElementById('p2-speed').innerText = `${Math.round(Math.abs(car2.speed) * 20)} km/s | Nitro: %${Math.round(car2.nitro)}`;
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Başlat
+    resetRace();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

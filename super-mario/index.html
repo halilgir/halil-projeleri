@@ -1,0 +1,3675 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Süper Mario - Çok Bölümlü Macera</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: #141419;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding: 10px;
+    }
+
+    /* Bölüm Seçim Çubuğu */
+    .level-select-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 800px;
+    }
+
+    .lvl-btn {
+      background: #252836;
+      color: #cbd5e1;
+      border: 2px solid #3f475a;
+      padding: 6px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .lvl-btn:hover {
+      background: #374151;
+      color: #fff;
+      border-color: #ffd700;
+      transform: translateY(-1px);
+    }
+
+    .lvl-btn.active {
+      background: #e52521;
+      color: #fff;
+      border-color: #ffd700;
+      box-shadow: 0 0 10px rgba(229, 37, 33, 0.6);
+    }
+
+    #game-container {
+      position: relative;
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.8);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 4px solid #2563eb;
+      background: #5c94fc;
+      transition: background 0.4s ease, border-color 0.4s ease;
+    }
+
+    canvas {
+      display: block;
+      background: transparent;
+      image-rendering: pixelated;
+    }
+
+    .instructions {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.6;
+      max-width: 800px;
+    }
+
+    .instructions span {
+      background: #27272a;
+      padding: 2px 7px;
+      border-radius: 4px;
+      color: #ffd700;
+      font-weight: bold;
+    }
+
+    /* Dokunmatik kontroller (mobil / tablet için) */
+    .touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 800px;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding: 0 10px;
+    }
+
+    .touch-btn-group {
+      display: flex;
+      gap: 12px;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 58px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      border-radius: 50%;
+      color: white;
+      font-size: 22px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .touch-btn:active {
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    @media (max-pointer: coarse) {
+      .touch-controls {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BÖLÜM SEÇİM BUTONLARI (10 BÖLÜM) -->
+  <div class="level-select-bar">
+    <button class="lvl-btn active" onclick="selectLevel(1)">1-1</button>
+    <button class="lvl-btn" onclick="selectLevel(2)">1-2</button>
+    <button class="lvl-btn" onclick="selectLevel(3)">1-3</button>
+    <button class="lvl-btn" onclick="selectLevel(4)">1-4</button>
+    <button class="lvl-btn" onclick="selectLevel(5)">2-1</button>
+    <button class="lvl-btn" onclick="selectLevel(6)">2-2</button>
+    <button class="lvl-btn" onclick="selectLevel(7)">3-1</button>
+    <button class="lvl-btn" onclick="selectLevel(8)">3-2</button>
+    <button class="lvl-btn" onclick="selectLevel(9)">4-1</button>
+    <button class="lvl-btn" onclick="selectLevel(10)">4-2</button>
+    <button class="lvl-btn" id="music-toggle-btn" onclick="toggleMusic()" style="margin-left: 8px; border-color: #ffd700; color: #ffd700;">🎵 Müzik: Açık</button>
+  </div>
+
+  <div id="game-container">
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+  </div>
+
+  <div class="instructions">
+    Kontroller: <span>← / →</span> (Yürü) &nbsp;|&nbsp; 
+    <span>Boşluk / W / ↑</span> (Zıpla) &nbsp;|&nbsp;
+    <span>F / Shift / Z</span> (🔥 Ateş At) &nbsp;|&nbsp;
+    <span>🍄 Mantar:</span> Büyütür &nbsp;|&nbsp;
+    <span>🔥 Çiçek:</span> Ateş Gücü &nbsp;|&nbsp;
+    <span>1 - 10</span> (Bölümler)
+  </div>
+
+  <div class="touch-controls">
+    <div class="touch-btn-group">
+      <button class="touch-btn" id="btn-left">◀</button>
+      <button class="touch-btn" id="btn-right">▶</button>
+    </div>
+    <div class="touch-btn-group">
+      <button class="touch-btn" id="btn-fire" style="width: 65px; border-radius: 30px; background: rgba(239, 68, 68, 0.4); border-color: #ef4444; font-size: 18px;">🔥</button>
+      <button class="touch-btn" id="btn-jump" style="width: 75px; border-radius: 30px;">ZIP</button>
+    </div>
+  </div>
+
+  <script>
+    // --- SES MOTORU (Web Audio API) ---
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, endFreq = null, vol = 0.15) {
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, this.ctx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      jump() {
+        this.init();
+        this.playTone(180, 'square', 0.2, 540, 0.12);
+      }
+
+      coin() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'square';
+        osc1.frequency.setValueAtTime(987.77, now); // B5
+        gain.gain.setValueAtTime(0.12, now);
+
+        osc2.type = 'square';
+        osc2.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc1.stop(now + 0.08);
+        osc2.start(now + 0.08);
+        osc2.stop(now + 0.35);
+      }
+
+      stomp() {
+        this.init();
+        this.playTone(200, 'triangle', 0.15, 60, 0.2);
+      }
+
+      kick() {
+        this.init();
+        this.playTone(330, 'square', 0.12, 110, 0.18);
+      }
+
+      bump() {
+        this.init();
+        this.playTone(120, 'square', 0.1, 80, 0.15);
+      }
+
+      mushroomAppear() {
+        this.init();
+        this.playTone(320, 'square', 0.22, 640, 0.14);
+      }
+
+      powerUp() {
+        this.init();
+        if (!this.ctx) return;
+        const notes = [330, 392, 659, 523, 587, 784];
+        notes.forEach((freq, i) => {
+          setTimeout(() => {
+            this.playTone(freq, 'square', 0.1, null, 0.16);
+          }, i * 60);
+        });
+      }
+
+      powerDown() {
+        this.init();
+        if (!this.ctx) return;
+        const notes = [784, 622, 523, 415, 330];
+        notes.forEach((freq, i) => {
+          setTimeout(() => {
+            this.playTone(freq, 'triangle', 0.11, null, 0.16);
+          }, i * 65);
+        });
+      }
+
+      oneUp() {
+        this.init();
+        if (!this.ctx) return;
+        const notes = [330, 392, 659, 523, 587, 784, 1046.5];
+        notes.forEach((freq, i) => {
+          setTimeout(() => {
+            this.playTone(freq, 'square', 0.12, null, 0.16);
+          }, i * 70);
+        });
+      }
+
+      playerFireball() {
+        this.init();
+        this.playTone(600, 'triangle', 0.12, 180, 0.2);
+      }
+
+      fireball() {
+        this.init();
+        this.playTone(380, 'triangle', 0.18, 90, 0.18);
+      }
+
+      bridge() {
+        this.init();
+        this.playTone(95, 'sawtooth', 0.5, 40, 0.25);
+      }
+
+      win() {
+        this.init();
+        const notes = [261.6, 329.6, 392.0, 523.2, 659.2, 783.9, 1046.5];
+        notes.forEach((freq, i) => {
+          setTimeout(() => {
+            this.playTone(freq, 'square', 0.22, null, 0.15);
+          }, i * 100);
+        });
+      }
+
+      gameOver() {
+        this.init();
+        const notes = [400, 350, 300, 220];
+        notes.forEach((freq, i) => {
+          setTimeout(() => {
+            this.playTone(freq, 'sawtooth', 0.25, freq - 50, 0.18);
+          }, i * 140);
+        });
+      }
+    }
+
+    // --- 8-BIT RETRO MÜZİK MOTORU (CHIPTUNE SYNTHESIZER) ---
+    const NOTES = {
+      _: 0,
+      G2: 98.00, A2: 110.00, AS2: 116.54, B2: 123.47,
+      C3: 130.81, CS3: 138.59, D3: 146.83, DS3: 155.56, E3: 164.81, F3: 174.61, FS3: 185.00, G3: 196.00, GS3: 207.65, A3: 220.00, AS3: 233.08, B3: 246.94,
+      C4: 261.63, CS4: 277.18, D4: 293.66, DS4: 311.13, E4: 329.63, F4: 349.23, FS4: 369.99, G4: 392.00, GS4: 415.30, A4: 440.00, AS4: 466.16, B4: 493.88,
+      C5: 523.25, CS5: 554.37, D5: 587.33, DS5: 622.25, E5: 659.25, F5: 698.46, FS5: 739.99, G5: 783.99, GS5: 830.61, A5: 880.00, AS5: 932.33, B5: 987.77,
+      C6: 1046.50
+    };
+
+    const TRACKS = {
+      overworld: {
+        step: 0.13,
+        melody: [
+          NOTES.E5, NOTES.E5, NOTES._, NOTES.E5, NOTES._, NOTES.C5, NOTES.E5, NOTES._,
+          NOTES.G5, NOTES._, NOTES._, NOTES._, NOTES.G4, NOTES._, NOTES._, NOTES._,
+          NOTES.C5, NOTES._, NOTES._, NOTES.G4, NOTES._, NOTES._, NOTES.E4, NOTES._,
+          NOTES._, NOTES.A4, NOTES._, NOTES.B4, NOTES._, NOTES.AS4, NOTES.A4, NOTES._,
+          NOTES.G4, NOTES.E5, NOTES.G5, NOTES.A5, NOTES._, NOTES.F5, NOTES.G5, NOTES._,
+          NOTES.E5, NOTES._, NOTES.C5, NOTES.D5, NOTES.B4, NOTES._, NOTES._, NOTES._,
+          NOTES.C5, NOTES._, NOTES._, NOTES.G4, NOTES._, NOTES._, NOTES.E4, NOTES._,
+          NOTES._, NOTES.A4, NOTES._, NOTES.B4, NOTES._, NOTES.AS4, NOTES.A4, NOTES._,
+          NOTES.G4, NOTES.E5, NOTES.G5, NOTES.A5, NOTES._, NOTES.F5, NOTES.G5, NOTES._,
+          NOTES.E5, NOTES._, NOTES.C5, NOTES.D5, NOTES.B4, NOTES._, NOTES._, NOTES._,
+          NOTES._, NOTES._, NOTES.G5, NOTES.FS5, NOTES.F5, NOTES.DS5, NOTES._, NOTES.E5,
+          NOTES._, NOTES.GS4, NOTES.A4, NOTES.C5, NOTES._, NOTES.A4, NOTES.C5, NOTES.D5,
+          NOTES._, NOTES._, NOTES.G5, NOTES.FS5, NOTES.F5, NOTES.DS5, NOTES._, NOTES.E5,
+          NOTES._, NOTES.C6, NOTES._, NOTES.C6, NOTES.C6, NOTES._, NOTES._, NOTES._
+        ],
+        bass: [
+          NOTES.D3, NOTES.D3, NOTES._, NOTES.D3, NOTES._, NOTES.D3, NOTES.D3, NOTES._,
+          NOTES.G3, NOTES._, NOTES._, NOTES._, NOTES.G2, NOTES._, NOTES._, NOTES._,
+          NOTES.G3, NOTES._, NOTES._, NOTES.E3, NOTES._, NOTES._, NOTES.C3, NOTES._,
+          NOTES.F3, NOTES._, NOTES._, NOTES.G3, NOTES._, NOTES.FS3, NOTES.F3, NOTES._,
+          NOTES.C3, NOTES._, NOTES.E3, NOTES.F3, NOTES._, NOTES.D3, NOTES.E3, NOTES._,
+          NOTES.C3, NOTES._, NOTES.A2, NOTES.B2, NOTES.G2, NOTES._, NOTES._, NOTES._,
+          NOTES.G3, NOTES._, NOTES._, NOTES.E3, NOTES._, NOTES._, NOTES.C3, NOTES._,
+          NOTES.F3, NOTES._, NOTES._, NOTES.G3, NOTES._, NOTES.FS3, NOTES.F3, NOTES._,
+          NOTES.C3, NOTES._, NOTES.E3, NOTES.F3, NOTES._, NOTES.D3, NOTES.E3, NOTES._,
+          NOTES.C3, NOTES._, NOTES.A2, NOTES.B2, NOTES.G2, NOTES._, NOTES._, NOTES._,
+          NOTES.C3, NOTES._, NOTES._, NOTES.C3, NOTES._, NOTES._, NOTES.F3, NOTES._,
+          NOTES._, NOTES.F3, NOTES._, NOTES._, NOTES.C3, NOTES._, NOTES.G3, NOTES._,
+          NOTES.C3, NOTES._, NOTES._, NOTES.C3, NOTES._, NOTES._, NOTES.F3, NOTES._,
+          NOTES._, NOTES.G3, NOTES._, NOTES.G3, NOTES.C3, NOTES._, NOTES._, NOTES._
+        ]
+      },
+      underground: {
+        step: 0.14,
+        melody: [
+          NOTES.C4, NOTES.C5, NOTES.A3, NOTES.A4, NOTES.AS3, NOTES.AS4, NOTES._, NOTES._,
+          NOTES.C4, NOTES.C5, NOTES.A3, NOTES.A4, NOTES.AS3, NOTES.AS4, NOTES._, NOTES._,
+          NOTES.F3, NOTES.F4, NOTES.D3, NOTES.D4, NOTES.DS3, NOTES.DS4, NOTES._, NOTES._,
+          NOTES.F3, NOTES.F4, NOTES.D3, NOTES.D4, NOTES.DS3, NOTES.DS4, NOTES._, NOTES._,
+          NOTES.FS4, NOTES.F4, NOTES.E4, NOTES.DS4, NOTES._, NOTES._, NOTES.D4, NOTES.CS4,
+          NOTES.C4, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._
+        ],
+        bass: [
+          NOTES.C3, NOTES._, NOTES.A2, NOTES._, NOTES.AS2, NOTES._, NOTES._, NOTES._,
+          NOTES.C3, NOTES._, NOTES.A2, NOTES._, NOTES.AS2, NOTES._, NOTES._, NOTES._,
+          NOTES.F2, NOTES._, NOTES.D2, NOTES._, NOTES.DS2, NOTES._, NOTES._, NOTES._,
+          NOTES.F2, NOTES._, NOTES.D2, NOTES._, NOTES.DS2, NOTES._, NOTES._, NOTES._,
+          NOTES.FS2, NOTES._, NOTES.F2, NOTES._, NOTES.E2, NOTES._, NOTES.DS2, NOTES._,
+          NOTES.C3, NOTES._, NOTES.G2, NOTES._, NOTES.C3, NOTES._, NOTES._, NOTES._
+        ]
+      },
+      sky: {
+        step: 0.125,
+        melody: [
+          NOTES.G5, NOTES.E5, NOTES.C5, NOTES._, NOTES.A4, NOTES.C5, NOTES.E5, NOTES._,
+          NOTES.D5, NOTES.F5, NOTES.A5, NOTES._, NOTES.G5, NOTES._, NOTES._, NOTES._,
+          NOTES.E5, NOTES.G5, NOTES.C6, NOTES._, NOTES.B5, NOTES.A5, NOTES.G5, NOTES._,
+          NOTES.F5, NOTES.D5, NOTES.B4, NOTES._, NOTES.C5, NOTES._, NOTES._, NOTES._,
+          NOTES.A5, NOTES._, NOTES.F5, NOTES._, NOTES.C5, NOTES.D5, NOTES.E5, NOTES._,
+          NOTES.G5, NOTES._, NOTES.E5, NOTES._, NOTES.C5, NOTES.B4, NOTES.A4, NOTES._,
+          NOTES.D5, NOTES.E5, NOTES.F5, NOTES.FS5, NOTES.G5, NOTES._, NOTES.B4, NOTES._,
+          NOTES.C5, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._
+        ],
+        bass: [
+          NOTES.C3, NOTES._, NOTES.E3, NOTES._, NOTES.F3, NOTES._, NOTES.A3, NOTES._,
+          NOTES.D3, NOTES._, NOTES.F3, NOTES._, NOTES.G3, NOTES._, NOTES.B3, NOTES._,
+          NOTES.C3, NOTES._, NOTES.E3, NOTES._, NOTES.E3, NOTES._, NOTES.G3, NOTES._,
+          NOTES.G2, NOTES._, NOTES.B2, NOTES._, NOTES.C3, NOTES._, NOTES._, NOTES._,
+          NOTES.F3, NOTES._, NOTES.A3, NOTES._, NOTES.F3, NOTES._, NOTES.A3, NOTES._,
+          NOTES.C3, NOTES._, NOTES.E3, NOTES._, NOTES.C3, NOTES._, NOTES.E3, NOTES._,
+          NOTES.D3, NOTES._, NOTES.FS3, NOTES._, NOTES.G3, NOTES._, NOTES.G2, NOTES._,
+          NOTES.C3, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._, NOTES._
+        ]
+      },
+      castle: {
+        step: 0.115,
+        melody: [
+          NOTES.D4, NOTES.DS4, NOTES.E4, NOTES.F4, NOTES.E4, NOTES.DS4, NOTES.D4, NOTES._,
+          NOTES.GS4, NOTES.G4, NOTES.FS4, NOTES.F4, NOTES.E4, NOTES.DS4, NOTES.D4, NOTES._,
+          NOTES.D4, NOTES.DS4, NOTES.E4, NOTES.F4, NOTES.E4, NOTES.DS4, NOTES.D4, NOTES._,
+          NOTES.AS4, NOTES.A4, NOTES.GS4, NOTES.G4, NOTES.FS4, NOTES.F4, NOTES.E4, NOTES._,
+          NOTES.D5, NOTES._, NOTES.A4, NOTES._, NOTES.F4, NOTES._, NOTES.D4, NOTES._,
+          NOTES.CS4, NOTES.D4, NOTES.DS4, NOTES.E4, NOTES.F4, NOTES._, NOTES._, NOTES._
+        ],
+        bass: [
+          NOTES.D3, NOTES._, NOTES.D3, NOTES._, NOTES.D3, NOTES._, NOTES.D3, NOTES._,
+          NOTES.AS2, NOTES._, NOTES.AS2, NOTES._, NOTES.A2, NOTES._, NOTES.A2, NOTES._,
+          NOTES.D3, NOTES._, NOTES.D3, NOTES._, NOTES.D3, NOTES._, NOTES.D3, NOTES._,
+          NOTES.G2, NOTES._, NOTES.G2, NOTES._, NOTES.A2, NOTES._, NOTES.A2, NOTES._,
+          NOTES.D3, NOTES._, NOTES.A2, NOTES._, NOTES.F2, NOTES._, NOTES.D2, NOTES._,
+          NOTES.A2, NOTES._, NOTES.A2, NOTES._, NOTES.D3, NOTES._, NOTES._, NOTES._
+        ]
+      }
+    };
+
+    class MusicEngine {
+      constructor(soundFX) {
+        this.sfx = soundFX;
+        this.enabled = true;
+        this.currentTrackName = 'overworld';
+        this.step = 0;
+        this.timer = null;
+      }
+
+      playTrack(trackName) {
+        if (this.currentTrackName === trackName && this.timer) return;
+        this.stop();
+        this.currentTrackName = trackName;
+        this.step = 0;
+        if (this.enabled) {
+          this.startLoop();
+        }
+      }
+
+      startLoop() {
+        this.stop();
+        if (!this.enabled || !this.currentTrackName) return;
+        const track = TRACKS[this.currentTrackName];
+        if (!track) return;
+
+        this.timer = setInterval(() => {
+          if (!this.enabled || !this.sfx.ctx || this.sfx.ctx.state === 'suspended') return;
+          if (gameState.state === 'GAMEOVER' || gameState.state === 'VICTORY' || gameState.state === 'INTERMISSION') return;
+
+          const melNote = track.melody[this.step % track.melody.length];
+          const bassNote = track.bass ? track.bass[this.step % track.bass.length] : 0;
+          const now = this.sfx.ctx.currentTime;
+          const dur = track.step * 0.9;
+
+          if (melNote > 0) {
+            this.playTone(melNote, 'square', dur, 0.045, now);
+          }
+          if (bassNote > 0) {
+            this.playTone(bassNote, 'triangle', dur * 1.05, 0.065, now);
+          }
+
+          this.step++;
+        }, track.step * 1000);
+      }
+
+      playTone(freq, type, duration, vol, startTime) {
+        try {
+          const osc = this.sfx.ctx.createOscillator();
+          const gain = this.sfx.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(vol, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+          osc.connect(gain);
+          gain.connect(this.sfx.ctx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + duration);
+        } catch (e) {}
+      }
+
+      stop() {
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.sfx.init();
+          this.startLoop();
+        } else {
+          this.stop();
+        }
+        this.updateButton();
+      }
+
+      updateButton() {
+        const btn = document.getElementById('music-toggle-btn');
+        if (btn) {
+          btn.innerHTML = this.enabled ? '🎵 Müzik: Açık' : '🔇 Müzik: Kapalı';
+          btn.style.color = this.enabled ? '#ffd700' : '#94a3b8';
+          btn.style.borderColor = this.enabled ? '#ffd700' : '#475569';
+        }
+      }
+    }
+
+    const sound = new SoundFX();
+    const music = new MusicEngine(sound);
+
+    function toggleMusic() {
+      sound.init();
+      music.toggle();
+    }
+
+    // --- OYUN AYARLARI & TUŞ TAKİBİ ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container');
+
+    const GRAVITY = 0.55;
+    const CANVAS_WIDTH = 800;
+    const CANVAS_HEIGHT = 450;
+
+    const keys = {
+      left: false,
+      right: false,
+      jump: false,
+    };
+
+    const startAudioOnFirstUserAction = () => {
+      sound.init();
+      if (music.enabled && !music.timer) {
+        music.startLoop();
+      }
+    };
+    window.addEventListener('keydown', startAudioOnFirstUserAction, { once: true });
+    window.addEventListener('mousedown', startAudioOnFirstUserAction, { once: true });
+    window.addEventListener('touchstart', startAudioOnFirstUserAction, { once: true });
+
+    window.addEventListener('keydown', (e) => {
+      sound.init();
+      if (music.enabled && !music.timer) {
+        music.startLoop();
+      }
+
+      if (e.code === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.code === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.code === 'ArrowUp' || e.code === 'Space' || e.key === 'w' || e.key === 'W') {
+        if (!keys.jump && player) player.requestJump();
+        keys.jump = true;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        resetCurrentLevel();
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        toggleMusic();
+      }
+      if (e.key === 'f' || e.key === 'F' || e.key === 'z' || e.key === 'Z' || e.key === 'x' || e.key === 'X' || e.key === 'Shift') {
+        if (player && level) player.shootFireball(level);
+      }
+      if (e.key >= '1' && e.key <= '9') selectLevel(parseInt(e.key));
+      if (e.key === '0') selectLevel(10);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.code === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.code === 'ArrowUp' || e.code === 'Space' || e.key === 'w' || e.key === 'W') keys.jump = false;
+    });
+
+    // Dokunmatik kontroller
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnJump = document.getElementById('btn-jump');
+    const btnFire = document.getElementById('btn-fire');
+
+    const bindTouch = (btn, onDown, onUp) => {
+      if (!btn) return;
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); sound.init(); if (music.enabled && !music.timer) music.startLoop(); onDown(); });
+      btn.addEventListener('touchend', (e) => { e.preventDefault(); onUp(); });
+      btn.addEventListener('mousedown', (e) => { sound.init(); if (music.enabled && !music.timer) music.startLoop(); onDown(); });
+      btn.addEventListener('mouseup', (e) => { onUp(); });
+    };
+
+    bindTouch(btnLeft, () => { keys.left = true; }, () => { keys.left = false; });
+    bindTouch(btnRight, () => { keys.right = true; }, () => { keys.right = false; });
+    bindTouch(btnFire, () => { if (player && level) player.shootFireball(level); }, () => {});
+    bindTouch(btnJump, () => {
+      if (!keys.jump && player) player.requestJump();
+      keys.jump = true;
+    }, () => { keys.jump = false; });
+
+    // --- PARÇACIKLAR VE POPUP YAZILAR ---
+    let particles = [];
+    let popups = [];
+
+    function addCoinParticle(x, y) {
+      popups.push({ x: x + 10, y: y - 10, text: '+200', vy: -2, life: 30 });
+      particles.push({
+        x: x + 8,
+        y: y - 16,
+        vy: -7,
+        gravity: 0.45,
+        life: 25,
+        draw(ctx, camX) {
+          ctx.fillStyle = '#ffd700';
+          ctx.beginPath();
+          ctx.arc(this.x - camX, this.y, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#d49b00';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      });
+    }
+
+    function addScorePopup(x, y, text) {
+      popups.push({ x, y, text, vy: -1.5, life: 35 });
+    }
+
+    // --- HAVA DURUMU / KAR & PARÇACIK SİSTEMİ ---
+    class WeatherSystem {
+      constructor() {
+        this.particles = [];
+        this.stars = [];
+        this.theme = 'overworld';
+        this.initStars();
+        this.setTheme('overworld');
+      }
+
+      initStars() {
+        this.stars = [];
+        for (let i = 0; i < 70; i++) {
+          this.stars.push({
+            x: Math.random() * CANVAS_WIDTH,
+            y: Math.random() * (CANVAS_HEIGHT - 120),
+            size: Math.random() * 2 + 1,
+            twinkle: Math.random() * Math.PI * 2,
+            speed: Math.random() * 0.05 + 0.02
+          });
+        }
+      }
+
+      setTheme(theme) {
+        this.theme = theme;
+        this.particles = [];
+        let count = 0; // Kar tanesi yok! (Hava açık ve güneşli)
+        if (theme === 'cavern') count = 40;
+        if (theme === 'castle' || theme === 'volcano' || theme === 'final_castle') count = 55;
+        if (theme === 'desert') count = 65;
+        if (theme === 'pyramid') count = 40;
+        if (theme === 'mushroom') count = 50;
+        if (theme === 'ghost') count = 55;
+
+        for (let i = 0; i < count; i++) {
+          this.particles.push(this.createParticle());
+        }
+      }
+
+      createParticle(fromTop = false) {
+        const p = {
+          x: Math.random() * CANVAS_WIDTH,
+          y: fromTop ? ((this.theme === 'castle' || this.theme === 'volcano' || this.theme === 'final_castle') ? CANVAS_HEIGHT + 5 : -8) : Math.random() * CANVAS_HEIGHT,
+          radius: Math.random() * 2.4 + 1.2,
+          speedY: Math.random() * 1.5 + 0.8,
+          speedX: Math.random() * 0.5 - 0.25,
+          angle: Math.random() * Math.PI * 2,
+          wobbleSpeed: Math.random() * 0.03 + 0.015,
+          wobbleAmp: Math.random() * 0.7 + 0.3,
+          alpha: Math.random() * 0.45 + 0.55
+        };
+
+        if (this.theme === 'castle' || this.theme === 'volcano' || this.theme === 'final_castle') {
+          // Ateş kıvılcımı yukarı uçar
+          p.speedY = -(Math.random() * 1.8 + 0.8);
+          p.color = Math.random() > 0.4 ? '#ff4500' : '#ffaa00';
+          p.radius = Math.random() * 2.6 + 1.2;
+        } else if (this.theme === 'cavern') {
+          // Buz sarkıtı damlası / mavi parlak zerrecik
+          p.speedY = Math.random() * 1.8 + 0.5;
+          p.color = '#8fe8ff';
+          p.radius = Math.random() * 2 + 1;
+        } else if (this.theme === 'desert') {
+          // Çöl kum tozu
+          p.speedX = Math.random() * 2 + 0.8;
+          p.speedY = Math.random() * 0.6 + 0.2;
+          p.color = '#fbbf24';
+          p.radius = Math.random() * 2 + 0.8;
+        } else if (this.theme === 'pyramid') {
+          // Antik piramit altın tozu
+          p.speedY = Math.random() * 0.9 + 0.3;
+          p.color = '#fde68a';
+          p.radius = Math.random() * 1.8 + 0.8;
+        } else if (this.theme === 'mushroom') {
+          // Orman sporları
+          p.speedY = Math.random() * 1.1 + 0.4;
+          p.color = Math.random() > 0.5 ? '#86efac' : '#fef08a';
+          p.radius = Math.random() * 2.2 + 1;
+        } else if (this.theme === 'ghost') {
+          // Hayalet mor sis zerreciği
+          p.speedX = Math.random() * 0.8 - 0.4;
+          p.speedY = Math.random() * 0.8 + 0.3;
+          p.color = '#c084fc';
+          p.radius = Math.random() * 2.8 + 1.5;
+        } else {
+          p.color = '#ffffff';
+        }
+        return p;
+      }
+
+      update(camDx = 0) {
+        // Yıldız parıltısı
+        for (let s of this.stars) {
+          s.twinkle += s.speed;
+        }
+
+        const isRising = (this.theme === 'castle' || this.theme === 'volcano' || this.theme === 'final_castle');
+
+        // Parçacıklar
+        for (let p of this.particles) {
+          p.angle += p.wobbleSpeed;
+          p.y += p.speedY;
+          p.x += p.speedX + Math.sin(p.angle) * p.wobbleAmp - camDx * 0.18;
+
+          if (isRising) {
+            if (p.y < -10) {
+              p.y = CANVAS_HEIGHT + 5;
+              p.x = Math.random() * CANVAS_WIDTH;
+            }
+          } else {
+            if (p.y > CANVAS_HEIGHT + 8) {
+              p.y = -8;
+              p.x = Math.random() * CANVAS_WIDTH;
+            }
+          }
+
+          if (p.x < -10) p.x = CANVAS_WIDTH + 10;
+          if (p.x > CANVAS_WIDTH + 10) p.x = -10;
+        }
+      }
+
+      drawBackgroundDecor(ctx, camX) {
+        if (this.theme === 'overworld' || this.theme === 'snow') {
+          // Sıcak Güneş
+          ctx.save();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(710 - camX * 0.04, 75, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(710 - camX * 0.04, 75, 23, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (this.theme === 'night') {
+          // Gece gökyüzünde parıldayan yıldızlar
+          ctx.save();
+          for (let s of this.stars) {
+            const alpha = 0.4 + Math.sin(s.twinkle) * 0.4;
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.fillRect(s.x, s.y, s.size, s.size);
+          }
+          // Hilal Ay
+          ctx.fillStyle = '#fffbe0';
+          ctx.beginPath();
+          ctx.arc(680 - camX * 0.05, 75, 32, 0, Math.PI * 2);
+          ctx.fill();
+          // Ay gölgesi
+          ctx.fillStyle = '#080c1e';
+          ctx.beginPath();
+          ctx.arc(692 - camX * 0.05, 71, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      draw(ctx) {
+        ctx.save();
+        for (let p of this.particles) {
+          ctx.fillStyle = p.color || '#ffffff';
+          ctx.globalAlpha = p.alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    const weather = new WeatherSystem();
+
+    // --- OYUNCU (MARIO) ---
+    class Player {
+      constructor() {
+        this.reset();
+      }
+
+      reset() {
+        this.w = 26;
+        this.h = 36;
+        this.x = 80;
+        this.y = 280;
+        this.vx = 0;
+        this.vy = 0;
+        this.speed = 4.2;
+        this.jumpPower = -12.5;
+        this.grounded = false;
+        this.facing = 1; // 1: sağ, -1: sol
+        this.animTimer = 0;
+        this.isDead = false;
+        this.won = false;
+        this.isBig = false;
+        this.isFire = false;
+        this.fireCooldown = 0;
+        this.invulnerableTimer = 0;
+        this.growTimer = 0;
+      }
+
+      getFireFlower() {
+        this.isBig = true;
+        this.isFire = true;
+        this.h = 48;
+        this.growTimer = 30; // Ateş Mario dönüşüm animasyonu
+      }
+
+      grow() {
+        if (!this.isBig) {
+          this.isBig = true;
+          this.h = 48;
+          this.y -= 12;
+          this.growTimer = 30; // Büyüme animasyonu
+        }
+      }
+
+      shrink() {
+        if (this.isFire) {
+          this.isFire = false;
+          this.invulnerableTimer = 90;
+          sound.powerDown();
+          addScorePopup(this.x, this.y, 'ATEŞ GÜCÜ BİTTİ!');
+        } else if (this.isBig) {
+          this.isBig = false;
+          this.h = 36;
+          this.invulnerableTimer = 90; // ~1.5 saniye hasar almama / yanıp sönme
+          sound.powerDown();
+          addScorePopup(this.x, this.y, 'KÜÇÜLDÜN!');
+        }
+      }
+
+      hit() {
+        if (this.invulnerableTimer > 0 || this.isDead || this.won) return;
+        if (this.isFire || this.isBig) {
+          this.shrink();
+        } else {
+          this.die();
+        }
+      }
+
+      shootFireball(level) {
+        if (!this.isFire || this.isDead || this.won) return;
+        if (this.fireCooldown > 0) return;
+        if (!level || !level.playerFireballs) return;
+        if (level.playerFireballs.length >= 2) return;
+
+        this.fireCooldown = 15;
+        const spawnX = this.facing === 1 ? this.x + this.w + 2 : this.x - 14;
+        const spawnY = this.y + (this.h > 40 ? 16 : 10);
+        level.playerFireballs.push(new PlayerFireball(spawnX, spawnY, this.facing));
+        sound.playerFireball();
+      }
+
+      requestJump() {
+        if (this.grounded && !this.isDead && !this.won) {
+          this.vy = this.jumpPower;
+          this.grounded = false;
+          sound.jump();
+        }
+      }
+
+      update(level) {
+        if (this.invulnerableTimer > 0) this.invulnerableTimer--;
+        if (this.growTimer > 0) this.growTimer--;
+        if (this.fireCooldown > 0) this.fireCooldown--;
+
+        if (this.isDead) {
+          this.vy += GRAVITY;
+          this.y += this.vy;
+          return;
+        }
+
+        if (this.won) {
+          // Zafer yürüyüşü: Mario yere iner ve sağa doğru kaleye yürür
+          if (this.y < 344) {
+            this.y += 3;
+          }
+          this.vx = 2.5;
+          this.x += this.vx;
+          this.animTimer += 0.25;
+          this.grounded = true;
+          return;
+        }
+
+        // Yatay hareket
+        if (keys.left) {
+          this.vx = -this.speed;
+          this.facing = -1;
+          this.animTimer += 0.25;
+        } else if (keys.right) {
+          this.vx = this.speed;
+          this.facing = 1;
+          this.animTimer += 0.25;
+        } else {
+          this.vx *= 0.72;
+          if (Math.abs(this.vx) < 0.1) this.vx = 0;
+        }
+
+        this.x += this.vx;
+        this.checkCollisionsX(level);
+
+        // Dikey hareket & Yerçekimi
+        this.vy += GRAVITY;
+        if (this.vy > 14) this.vy = 14;
+        this.y += this.vy;
+        this.grounded = false;
+        this.checkCollisionsY(level);
+
+        // Ekranın altına düşerse
+        if (this.y > CANVAS_HEIGHT + 50) {
+          this.die();
+        }
+      }
+
+      checkCollisionsX(level) {
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vx > 0) {
+              this.x = block.x - this.w;
+            } else if (this.vx < 0) {
+              this.x = block.x + block.w;
+            }
+            this.vx = 0;
+          }
+        }
+      }
+
+      checkCollisionsY(level) {
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vy > 0) { // Aşağı inerken yere kondu
+              this.y = block.y - this.h;
+              this.vy = 0;
+              this.grounded = true;
+
+              // Eğer hareketli platformsa oyuncuyu da beraber hareket ettir
+              if (block.vx) {
+                this.x += block.vx;
+              }
+            } else if (this.vy < 0) { // Bloğa alttan çarptı
+              this.y = block.y + block.h;
+              this.vy = 0;
+              block.onHitBelow(this, level);
+            }
+          }
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      die() {
+        if (this.isDead) return;
+        this.isDead = true;
+        this.isBig = false;
+        this.isFire = false;
+        this.h = 36;
+        this.vy = -10.5;
+        sound.gameOver();
+        gameState.lives--;
+        setTimeout(() => {
+          if (gameState.lives > 0) {
+            respawnPlayer();
+          } else {
+            gameState.state = 'GAMEOVER';
+          }
+        }, 1200);
+      }
+
+      draw(ctx, camX) {
+        const renderX = Math.round(this.x - camX);
+        const renderY = Math.round(this.y);
+
+        ctx.save();
+        ctx.translate(renderX + this.w / 2, renderY + this.h / 2);
+
+        // Hasar sonrası yanıp sönme
+        if (this.invulnerableTimer > 0 && Math.floor(this.invulnerableTimer / 3) % 2 === 0) {
+          ctx.globalAlpha = 0.35;
+        }
+
+        // Büyüme & Süper Mario / Ateş Mario ölçeklemesi
+        let scaleX = 1;
+        let scaleY = 1;
+        if (this.growTimer > 0) {
+          const toggle = Math.floor(this.growTimer / 4) % 2 === 0;
+          scaleX = toggle ? 1.25 : 1.0;
+          scaleY = toggle ? 1.35 : 1.0;
+        } else if (this.isBig) {
+          scaleX = 1.2;
+          scaleY = 1.35;
+        }
+
+        if (this.facing === -1) {
+          ctx.scale(-scaleX, scaleY);
+        } else {
+          ctx.scale(scaleX, scaleY);
+        }
+
+        const isWalking = Math.abs(this.vx) > 0.3 && this.grounded;
+        const walkFrame = Math.floor(this.animTimer) % 2;
+
+        if (this.isDead) {
+          ctx.rotate(Math.PI);
+        }
+
+        // Şapka (Ateş Mario'da Beyaz, Normalde Kırmızı)
+        ctx.fillStyle = this.isFire ? '#ffffff' : '#e52521';
+        ctx.fillRect(-8, -18, 18, 6);
+        ctx.fillRect(-10, -14, 18, 4);
+
+        // Yüz
+        ctx.fillStyle = '#ffcca3';
+        ctx.fillRect(-6, -10, 14, 10);
+        // Göz
+        ctx.fillStyle = '#000';
+        ctx.fillRect(3, -9, 3, 3);
+        // Bıyık
+        ctx.fillStyle = '#4a2500';
+        ctx.fillRect(0, -5, 8, 4);
+        ctx.fillRect(-4, -7, 4, 6);
+
+        // Gövde / Gömlek (Ateş Mario'da Beyaz, Normalde Kırmızı)
+        ctx.fillStyle = this.isFire ? '#ffffff' : '#e52521';
+        ctx.fillRect(-8, 0, 16, 10);
+
+        // Tulum (Ateş Mario'da Kırmızı, Normalde Mavi)
+        ctx.fillStyle = this.isFire ? '#e52521' : '#0026ff';
+        ctx.fillRect(-6, 2, 12, 10);
+        // Düğmeler
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(-4, 3, 2, 2);
+        ctx.fillRect(2, 3, 2, 2);
+
+        // Kollar / Eller
+        ctx.fillStyle = '#ffcca3';
+        if (!this.grounded) {
+          ctx.fillRect(-12, -8, 5, 5);
+          ctx.fillRect(7, -8, 5, 5);
+        } else {
+          ctx.fillRect(-11, 2, 4, 4);
+          ctx.fillRect(7, 2, 4, 4);
+        }
+
+        // Bacaklar & Ayakkabılar
+        ctx.fillStyle = '#653000';
+        if (!this.grounded) {
+          ctx.fillRect(-9, 10, 6, 7);
+          ctx.fillRect(2, 8, 8, 6);
+        } else if (isWalking && walkFrame === 1) {
+          ctx.fillRect(-10, 10, 8, 6);
+          ctx.fillRect(2, 11, 7, 5);
+        } else {
+          ctx.fillRect(-8, 11, 7, 6);
+          ctx.fillRect(1, 11, 7, 6);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // --- BLOKLAR (Tuğlalar, ? Blokları, Borular, Buzlar, Lav) ---
+    class Block {
+      constructor(x, y, w, h, type = 'ground', item = null) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+        this.type = type;
+        this.item = item; // 'flower', 'mushroom', '1up', 'coin', null
+        this.bumpY = 0;
+        this.bumpSpeed = 0;
+        this.hasFlower = item === 'flower';
+        this.hasMushroom = item === 'mushroom';
+        this.has1Up = item === '1up';
+        this.hasCoin = (type === 'question' || type === 'ice_question') && (!item || item === 'coin');
+        this.passable = type === 'lava';
+        this.vx = 0;
+      }
+
+      onHitBelow(player, level) {
+        if (this.bumpY !== 0) return;
+        sound.bump();
+        this.bumpSpeed = -4;
+
+        if (this.hasFlower) {
+          this.hasFlower = false;
+          this.type = 'empty';
+          sound.mushroomAppear();
+          if (level && level.flowers) {
+            level.flowers.push(new FireFlower(this.x + (this.w - 26) / 2, this.y, true));
+          }
+        } else if (this.hasMushroom) {
+          this.hasMushroom = false;
+          this.type = 'empty';
+          sound.mushroomAppear();
+          if (level && level.mushrooms) {
+            level.mushrooms.push(new Mushroom(this.x + (this.w - 26) / 2, this.y, 'super', true));
+          }
+        } else if (this.has1Up) {
+          this.has1Up = false;
+          this.type = 'empty';
+          sound.mushroomAppear();
+          if (level && level.mushrooms) {
+            level.mushrooms.push(new Mushroom(this.x + (this.w - 26) / 2, this.y, '1up', true));
+          }
+        } else if ((this.type === 'question' || this.type === 'ice_question') && this.hasCoin) {
+          this.hasCoin = false;
+          this.type = 'empty';
+          sound.coin();
+          gameState.coins++;
+          gameState.score += 200;
+          addCoinParticle(this.x, this.y);
+        } else if (this.type.includes('brick')) {
+          gameState.score += 50;
+          addScorePopup(this.x, this.y, '+50');
+        }
+      }
+
+      update() {
+        if (this.bumpSpeed !== 0 || this.bumpY !== 0) {
+          this.bumpY += this.bumpSpeed;
+          this.bumpSpeed += 0.8;
+          if (this.bumpY > 0) {
+            this.bumpY = 0;
+            this.bumpSpeed = 0;
+          }
+        }
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        const ry = this.y + this.bumpY;
+
+        if (rx + this.w < -60 || rx > CANVAS_WIDTH + 60) return;
+
+        if (this.type === 'ground') {
+          // Klasik yeşil çimenli toprak
+          ctx.fillStyle = '#b04008';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#00a800';
+          ctx.fillRect(rx, ry, this.w, 8);
+          ctx.fillStyle = '#50e050';
+          ctx.fillRect(rx, ry, this.w, 3);
+          for (let i = 0; i < this.w; i += 16) {
+            ctx.fillRect(rx + i, ry + 8, 4, 3);
+          }
+        } else if (this.type === 'ice_ground') {
+          // Buzul Mağara Zemini
+          ctx.fillStyle = '#1c3854';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#b5f0ff';
+          ctx.fillRect(rx, ry, this.w, 7);
+          ctx.fillStyle = '#3faad6';
+          ctx.fillRect(rx, ry + 5, this.w, 3);
+          for (let i = 0; i < this.w; i += 24) {
+            ctx.fillRect(rx + i, ry + 8, 12, 2);
+          }
+        } else if (this.type === 'castle_ground') {
+          // Kale Taş Zemini
+          ctx.fillStyle = '#353540';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#555566';
+          ctx.fillRect(rx, ry, this.w, 6);
+          ctx.fillStyle = '#1e1e24';
+          for (let i = 0; i < this.w; i += 32) {
+            ctx.fillRect(rx + i, ry, 2, this.h);
+          }
+        } else if (this.type === 'brick') {
+          // Klasik Tuğla
+          ctx.fillStyle = '#b84418';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          ctx.beginPath();
+          ctx.moveTo(rx, ry + this.h / 2);
+          ctx.lineTo(rx + this.w, ry + this.h / 2);
+          ctx.moveTo(rx + this.w / 2, ry);
+          ctx.lineTo(rx + this.w / 2, ry + this.h / 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#d46536';
+          ctx.fillRect(rx + 2, ry + 2, this.w - 4, 2);
+        } else if (this.type === 'ice_brick') {
+          // Buz Kristali Bloğu
+          ctx.fillStyle = '#2b6f9e';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#7ee5ff';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+
+          // Kristal pırıltısı
+          ctx.fillStyle = '#e0f8ff';
+          ctx.fillRect(rx + 4, ry + 4, 6, 6);
+          ctx.fillRect(rx, ry, this.w, 3);
+        } else if (this.type === 'castle_brick') {
+          // Kale Taş Bloğu
+          ctx.fillStyle = '#4f5060';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#22222b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#73758c';
+          ctx.fillRect(rx + 3, ry + 3, this.w - 6, 3);
+        } else if (this.type === 'question' || this.type === 'ice_question') {
+          // Soru İşareti Bloğu
+          ctx.fillStyle = this.type === 'ice_question' ? '#00b4d8' : '#fc9838';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+
+          ctx.fillStyle = '#000';
+          ctx.fillRect(rx + 2, ry + 2, 2, 2);
+          ctx.fillRect(rx + this.w - 4, ry + 2, 2, 2);
+          ctx.fillRect(rx + 2, ry + this.h - 4, 2, 2);
+          ctx.fillRect(rx + this.w - 4, ry + this.h - 4, 2, 2);
+
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 20px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('?', rx + this.w / 2, ry + this.h - 8);
+
+          ctx.fillStyle = this.type === 'ice_question' ? '#7ee5ff' : '#ffd080';
+          ctx.fillRect(rx + 2, ry + 2, this.w - 4, 2);
+        } else if (this.type === 'empty') {
+          // Boş Blok
+          ctx.fillStyle = '#6e5846';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+        } else if (this.type === 'pipe') {
+          // Yeşil Boru
+          ctx.fillStyle = '#00a800';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#50e050';
+          ctx.fillRect(rx + 4, ry, 8, this.h);
+          ctx.fillStyle = '#005800';
+          ctx.fillRect(rx, ry + 8, this.w, 4);
+        } else if (this.type === 'cloud') {
+          // Bulut Bloğu (Bölüm 3)
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(rx, ry, this.w, this.h, 10) : ctx.rect(rx, ry, this.w, this.h);
+          ctx.fill();
+          ctx.fillStyle = '#dbeafe';
+          ctx.fillRect(rx + 4, ry + this.h - 5, this.w - 8, 4);
+        } else if (this.type === 'bridge') {
+          // Asma Köprü Tahtaları (Bölüm 4)
+          ctx.fillStyle = '#9c5b28';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#5a3111';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          // İp/zincir bağlantıları
+          ctx.fillStyle = '#ffd700';
+          ctx.fillRect(rx + 4, ry + 2, 4, 4);
+          ctx.fillRect(rx + this.w - 8, ry + 2, 4, 4);
+        } else if (this.type === 'lava') {
+          // Lav / Ateş Çukuru
+          const time = Date.now() * 0.005;
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#f59e0b';
+          for (let i = 0; i < this.w; i += 16) {
+            const waveY = Math.sin(time + i * 0.2) * 4;
+            ctx.fillRect(rx + i, ry + waveY, 12, 6);
+          }
+        } else if (this.type === 'desert_ground') {
+          // Çöl Kumu Zemini
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(rx, ry, this.w, 7);
+          ctx.fillStyle = '#d97706';
+          for (let i = 0; i < this.w; i += 20) {
+            ctx.fillRect(rx + i, ry + 7, 10, 2);
+          }
+        } else if (this.type === 'desert_brick' || this.type === 'pyramid_brick') {
+          // Kumtaşı / Piramit Bloğu
+          ctx.fillStyle = this.type === 'pyramid_brick' ? '#78350f' : '#d97706';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(rx + 4, ry + 4, this.w - 8, 3);
+        } else if (this.type === 'mushroom_top') {
+          // Dev Mantar Şapkası
+          ctx.fillStyle = '#ea580c';
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(rx, ry, this.w, this.h, 10) : ctx.rect(rx, ry, this.w, this.h);
+          ctx.fill();
+          // Beyaz noktalar
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(rx + 15, ry + 8, 5, 0, Math.PI * 2);
+          ctx.arc(rx + this.w - 15, ry + 8, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (this.type === 'mushroom_stem') {
+          // Mantar Gövdesi
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+        } else if (this.type === 'ghost_brick') {
+          // Hayalet Mor Taş Bloğu
+          ctx.fillStyle = '#3b0764';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#7e22ce';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#a855f7';
+          ctx.fillRect(rx + 4, ry + 4, 4, 4);
+          ctx.fillRect(rx + this.w - 8, ry + this.h - 8, 4, 4);
+        } else if (this.type === 'volcano_ground') {
+          // Volkanik Magma Kayası
+          ctx.fillStyle = '#1c1917';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(rx, ry, this.w, 6);
+          ctx.fillStyle = '#f97316';
+          for (let i = 0; i < this.w; i += 16) {
+            ctx.fillRect(rx + i, ry + 6, 8, 2);
+          }
+        } else if (this.type === 'volcano_brick') {
+          // Volkanik Bazalt Tuğla
+          ctx.fillStyle = '#450a0a';
+          ctx.fillRect(rx, ry, this.w, this.h);
+          ctx.strokeStyle = '#b91c1c';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rx, ry, this.w, this.h);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(rx + 3, ry + 3, this.w - 6, 3);
+        }
+      }
+    }
+
+    // --- HAREKETLİ PLATFORM (MovingPlatform) ---
+    class MovingPlatform extends Block {
+      constructor(x, y, w, h, range = 120, speed = 1.2, axis = 'x', type = 'cloud') {
+        super(x, y, w, h, type);
+        this.startX = x;
+        this.startY = y;
+        this.range = range;
+        this.speed = speed;
+        this.axis = axis;
+        this.timer = Math.random() * Math.PI * 2;
+      }
+
+      update() {
+        super.update();
+        this.timer += 0.03 * this.speed;
+        const prevX = this.x;
+        const prevY = this.y;
+
+        if (this.axis === 'x') {
+          this.x = this.startX + Math.sin(this.timer) * this.range;
+        } else {
+          this.y = this.startY + Math.sin(this.timer) * this.range;
+        }
+
+        this.vx = this.x - prevX;
+      }
+    }
+
+    // --- DÜŞMANLAR (GOOMBA) ---
+    class Goomba {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 30;
+        this.h = 30;
+        this.vx = -1.2;
+        this.vy = 0;
+        this.dead = false;
+        this.squished = false;
+        this.squishTimer = 0;
+        this.animTimer = 0;
+      }
+
+      update(level, player) {
+        if (this.squished) {
+          this.squishTimer++;
+          if (this.squishTimer > 25) this.dead = true;
+          return;
+        }
+
+        this.vy += GRAVITY;
+        this.y += this.vy;
+        this.x += this.vx;
+        this.animTimer += 0.15;
+
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vy > 0 && this.y + this.h - this.vy <= block.y + 6) {
+              this.y = block.y - this.h;
+              this.vy = 0;
+            } else {
+              this.vx = -this.vx;
+            }
+          }
+        }
+
+        if (!player.isDead && !player.won && this.intersects(player)) {
+          if (player.vy > 0 && player.y + player.h - player.vy <= this.y + 12) {
+            this.squished = true;
+            player.vy = -8.5;
+            sound.stomp();
+            gameState.score += 100;
+            addScorePopup(this.x, this.y, '+100');
+          } else {
+            player.hit();
+          }
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        if (rx + this.w < -40 || rx > CANVAS_WIDTH + 40) return;
+
+        if (this.squished) {
+          ctx.fillStyle = '#8a3324';
+          ctx.fillRect(rx, ry + 18, this.w, 12);
+          ctx.fillStyle = '#ffe0a0';
+          ctx.fillRect(rx + 4, ry + 20, 6, 6);
+          ctx.fillRect(rx + 20, ry + 20, 6, 6);
+          return;
+        }
+
+        const walkFrame = Math.floor(this.animTimer) % 2;
+
+        ctx.fillStyle = '#a83c18';
+        ctx.beginPath();
+        ctx.arc(rx + 15, ry + 12, 14, Math.PI, 0);
+        ctx.lineTo(rx + 30, ry + 20);
+        ctx.lineTo(rx, ry + 20);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(rx + 6, ry + 10, 5, 8);
+        ctx.fillRect(rx + 19, ry + 10, 5, 8);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(rx + 8, ry + 12, 3, 5);
+        ctx.fillRect(rx + 19, ry + 12, 3, 5);
+
+        ctx.fillStyle = '#000';
+        ctx.fillRect(rx + 5, ry + 8, 7, 2);
+        ctx.fillRect(rx + 18, ry + 8, 7, 2);
+
+        ctx.fillStyle = '#000';
+        if (walkFrame === 0) {
+          ctx.fillRect(rx + 2, ry + 22, 10, 8);
+          ctx.fillRect(rx + 18, ry + 24, 10, 6);
+        } else {
+          ctx.fillRect(rx + 2, ry + 24, 10, 6);
+          ctx.fillRect(rx + 18, ry + 22, 10, 8);
+        }
+      }
+    }
+
+    // --- DÜŞMAN (KOOPA KAPLUMBAĞA) ---
+    class Koopa {
+      constructor(x, y, color = '#22c55e') {
+        this.x = x;
+        this.y = y;
+        this.w = 30;
+        this.h = 36;
+        this.vx = -1.4;
+        this.vy = 0;
+        this.color = color;
+        this.isShell = false;
+        this.shellMoving = false;
+        this.dead = false;
+        this.animTimer = 0;
+      }
+
+      update(level, player) {
+        if (this.dead) return;
+
+        this.vy += GRAVITY;
+        this.y += this.vy;
+        this.x += this.vx;
+        this.animTimer += 0.15;
+
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vy > 0 && this.y + this.h - this.vy <= block.y + 6) {
+              this.y = block.y - this.h;
+              this.vy = 0;
+            } else {
+              this.vx = -this.vx;
+              if (this.isShell && this.shellMoving) {
+                sound.bump();
+              }
+            }
+          }
+        }
+
+        // Kabuk hareket halindeyse diğer düşmanları ezer
+        if (this.isShell && this.shellMoving) {
+          for (let enemy of level.enemies) {
+            if (enemy !== this && !enemy.dead && this.intersects(enemy)) {
+              enemy.dead = true;
+              sound.stomp();
+              gameState.score += 200;
+              addScorePopup(enemy.x, enemy.y, '+200');
+            }
+          }
+        }
+
+        // Oyuncu ile temas
+        if (!player.isDead && !player.won && this.intersects(player)) {
+          if (player.vy > 0 && player.y + player.h - player.vy <= this.y + 14) {
+            // Üstten zıplama
+            player.vy = -8.5;
+            if (!this.isShell) {
+              this.isShell = true;
+              this.h = 24;
+              this.y += 12;
+              this.vx = 0;
+              this.shellMoving = false;
+              sound.stomp();
+              gameState.score += 150;
+              addScorePopup(this.x, this.y, '+150');
+            } else if (!this.shellMoving) {
+              this.shellMoving = true;
+              this.vx = (player.x < this.x) ? 7.5 : -7.5;
+              sound.kick();
+            } else {
+              this.shellMoving = false;
+              this.vx = 0;
+              sound.stomp();
+            }
+          } else {
+            // Yandan temas
+            if (this.isShell && !this.shellMoving) {
+              // Durmakta olan kabuğa vurup tekmele
+              this.shellMoving = true;
+              this.vx = (player.x < this.x) ? 7.5 : -7.5;
+              sound.kick();
+            } else {
+              player.hit();
+            }
+          }
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        if (rx + this.w < -40 || rx > CANVAS_WIDTH + 40) return;
+
+        if (this.isShell) {
+          // Kabuk Hali
+          ctx.fillStyle = this.color;
+          ctx.beginPath();
+          ctx.arc(rx + 15, ry + 12, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffedd5';
+          ctx.fillRect(rx + 6, ry + 8, 18, 8);
+          return;
+        }
+
+        // Yürüyen Kaplumbağa
+        const dir = this.vx > 0 ? 1 : -1;
+        ctx.save();
+        ctx.translate(rx + 15, ry + 18);
+        ctx.scale(dir, 1);
+
+        // Kafa
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(8, -8, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#000';
+        ctx.fillRect(10, -9, 2, 3);
+
+        // Kabuk
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(-2, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Ayaklar
+        ctx.fillStyle = '#fde047';
+        const walk = Math.floor(this.animTimer) % 2;
+        if (walk === 0) {
+          ctx.fillRect(-10, 10, 6, 6);
+          ctx.fillRect(2, 9, 6, 7);
+        } else {
+          ctx.fillRect(-10, 9, 6, 7);
+          ctx.fillRect(2, 10, 6, 6);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // --- ALEV TOPU (BOWSER'S FIREBALL) ---
+    class Fireball {
+      constructor(x, y, vx = -3.8) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.radius = 9;
+        this.dead = false;
+        this.timer = Math.random() * Math.PI;
+      }
+
+      update(player) {
+        this.timer += 0.12;
+        this.x += this.vx;
+        this.y += Math.sin(this.timer) * 1.5;
+
+        if (this.x < -50) this.dead = true;
+
+        if (!player.isDead && !player.won) {
+          const dx = (player.x + player.w / 2) - this.x;
+          const dy = (player.y + player.h / 2) - this.y;
+          if (Math.hypot(dx, dy) < this.radius + 12) {
+            player.hit();
+          }
+        }
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(rx, ry, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(rx + 2, ry, this.radius * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kıvılcım izi
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(rx + 7, ry - 3, 5, 5);
+        ctx.fillRect(rx + 11, ry - 1, 4, 3);
+      }
+    }
+
+    // --- BOWSER (BÖLÜM 1-4 BOSS) ---
+    class Bowser {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 56;
+        this.h = 60;
+        this.startX = x;
+        this.vx = -0.7;
+        this.vy = 0;
+        this.jumpTimer = 0;
+        this.fireTimer = 0;
+        this.isDead = false;
+        this.deadTimer = 0;
+        this.hp = 5;
+        this.hitTimer = 0;
+      }
+
+      takeDamage() {
+        if (this.isDead || this.hitTimer > 0) return;
+        this.hp--;
+        this.hitTimer = 18;
+        sound.kick();
+        if (this.hp <= 0) {
+          this.isDead = true;
+          sound.gameOver();
+          gameState.score += 5000;
+          addScorePopup(this.x, this.y - 15, 'BOWSER YENİLDİ! +5000');
+        } else {
+          addScorePopup(this.x, this.y - 15, `BOWSER -1 HP (${this.hp}/5)`);
+        }
+      }
+
+      update(level, player) {
+        if (this.hitTimer > 0) this.hitTimer--;
+
+        if (this.isDead) {
+          this.y += 4;
+          return;
+        }
+
+        // Sağa sola kısa devriye
+        this.x += this.vx;
+        if (this.x < this.startX - 70) this.vx = 0.7;
+        if (this.x > this.startX + 40) this.vx = -0.7;
+
+        // Yerçekimi & Zıplama
+        this.vy += GRAVITY * 0.8;
+        this.y += this.vy;
+
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vy > 0 && this.y + this.h - this.vy <= block.y + 10) {
+              this.y = block.y - this.h;
+              this.vy = 0;
+            }
+          }
+        }
+
+        this.jumpTimer++;
+        if (this.jumpTimer > 130) {
+          this.jumpTimer = 0;
+          this.vy = -8;
+        }
+
+        // Ateş püskürtme
+        this.fireTimer++;
+        if (this.fireTimer > 150) {
+          this.fireTimer = 0;
+          sound.fireball();
+          level.fireballs.push(new Fireball(this.x, this.y + 20, -4.2));
+        }
+
+        // Mario ile temas
+        if (!player.isDead && !player.won && this.intersects(player)) {
+          player.hit();
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        ctx.save();
+
+        // Hasar alma yanıp sönmesi
+        if (this.hitTimer > 0 && Math.floor(this.hitTimer / 3) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        // Dikenli Yeşil Kabuk
+        ctx.fillStyle = (this.hitTimer > 0) ? '#dc2626' : '#15803d';
+        ctx.beginPath();
+        ctx.arc(rx + 36, ry + 28, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Kabuk Dikenleri
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(rx + 42, ry + 8);
+        ctx.lineTo(rx + 52, ry + 4);
+        ctx.lineTo(rx + 46, ry + 16);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(rx + 52, ry + 24);
+        ctx.lineTo(rx + 62, ry + 26);
+        ctx.lineTo(rx + 50, ry + 34);
+        ctx.fill();
+
+        // Gövde & Kafa
+        ctx.fillStyle = (this.hitTimer > 0) ? '#f87171' : '#eab308';
+        ctx.fillRect(rx + 4, ry + 12, 28, 36);
+
+        // Kafa
+        ctx.fillRect(rx, ry + 6, 20, 20);
+        // Boynuz
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(rx + 6, ry + 6);
+        ctx.lineTo(rx + 2, ry - 6);
+        ctx.lineTo(rx + 12, ry + 4);
+        ctx.fill();
+
+        // Göz
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(rx + 4, ry + 10, 4, 4);
+
+        // Ağız & Dişler
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(rx - 4, ry + 18, 14, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx - 2, ry + 18, 3, 3);
+        ctx.fillRect(rx + 4, ry + 18, 3, 3);
+
+        // Ayaklar
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(rx + 8, ry + 48, 14, 12);
+        ctx.fillRect(rx + 32, ry + 48, 14, 12);
+
+        // Bowser HP Can Barı
+        if (!this.isDead) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+          ctx.fillRect(rx + 8, ry - 14, 40, 6);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(rx + 9, ry - 13, Math.max(0, (38 * this.hp) / 5), 4);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // --- BALTA VE ASMA KÖPRÜ TETİĞİ (AXE) ---
+    class Axe {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 26;
+        this.h = 32;
+        this.triggered = false;
+      }
+
+      update(player, level) {
+        if (!this.triggered && (player.x + player.w >= this.x)) {
+          this.triggered = true;
+          sound.bridge();
+          level.collapseBridge();
+          level.completeLevel();
+        }
+      }
+
+      draw(ctx, camX) {
+        if (this.triggered) return;
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        // Sap
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(rx + 10, ry + 8, 5, 24);
+
+        // Altın Balta Ağzı
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath();
+        ctx.moveTo(rx + 12, ry);
+        ctx.lineTo(rx - 2, ry + 6);
+        ctx.lineTo(rx + 8, ry + 14);
+        ctx.lineTo(rx + 12, ry + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // --- PRENSES PEACH (BÖLÜM 4 KUTLAMASI) ---
+    class Princess {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 26;
+        this.h = 40;
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        // Pembe Elbise
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.moveTo(rx + 13, ry + 12);
+        ctx.lineTo(rx + 26, ry + 40);
+        ctx.lineTo(rx, ry + 40);
+        ctx.closePath();
+        ctx.fill();
+
+        // Kafa
+        ctx.fillStyle = '#fde047'; // Sarı saçlar
+        ctx.fillRect(rx + 4, ry, 18, 14);
+        ctx.fillStyle = '#ffcca3'; // Yüz
+        ctx.fillRect(rx + 7, ry + 4, 12, 10);
+
+        // Taç
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(rx + 8, ry - 4, 10, 4);
+
+        // Kalpler
+        const heartY = ry - 16 + Math.sin(Date.now() * 0.005) * 4;
+        ctx.fillStyle = '#ef4444';
+        ctx.font = '16px monospace';
+        ctx.fillText('♥', rx + 7, heartY);
+      }
+    }
+
+    // --- TOPLANABİLİR MANTARLAR (SÜPER MANTAR & 1-UP) ---
+    class Mushroom {
+      constructor(x, y, type = 'super', emerging = false) {
+        this.x = x;
+        this.y = y;
+        this.w = 26;
+        this.h = 26;
+        this.type = type; // 'super' (büyüten kırmızı mantar) veya '1up' (yeşil can mantarı)
+        this.vx = 1.6;
+        this.vy = 0;
+        this.emerging = emerging;
+        this.emergeDistance = 0;
+        this.dead = false;
+      }
+
+      update(level, player) {
+        if (this.dead) return;
+
+        // Bloktan yavaşça yukarı çıkış animasyonu
+        if (this.emerging) {
+          this.y -= 0.9;
+          this.emergeDistance += 0.9;
+          if (this.emergeDistance >= 26) {
+            this.emerging = false;
+          }
+          return;
+        }
+
+        // Yatay hareket & Blok çarpışmaları
+        this.x += this.vx;
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vx > 0) {
+              this.x = block.x - this.w;
+              this.vx = -this.vx;
+            } else if (this.vx < 0) {
+              this.x = block.x + block.w;
+              this.vx = -this.vx;
+            }
+          }
+        }
+
+        // Dikey hareket & Yerçekimi
+        this.vy += GRAVITY * 0.9;
+        if (this.vy > 10) this.vy = 10;
+        this.y += this.vy;
+
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vy > 0) {
+              this.y = block.y - this.h;
+              this.vy = 0;
+            } else if (this.vy < 0) {
+              this.y = block.y + block.h;
+              this.vy = 0;
+            }
+          }
+        }
+
+        // Ekran altına düşerse kaybol
+        if (this.y > CANVAS_HEIGHT + 40) {
+          this.dead = true;
+          return;
+        }
+
+        // Mario ile temas
+        if (!player.isDead && !player.won && this.intersects(player)) {
+          this.dead = true;
+          if (this.type === '1up') {
+            sound.oneUp();
+            gameState.lives++;
+            gameState.score += 1000;
+            addScorePopup(this.x, this.y - 10, '1-UP! +1 CAN');
+          } else {
+            sound.powerUp();
+            player.grow();
+            gameState.score += 1000;
+            addScorePopup(this.x, this.y - 10, 'SÜPER MARIO! +1000');
+          }
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx, camX) {
+        if (this.dead) return;
+        const rx = Math.round(this.x - camX);
+        const ry = Math.round(this.y);
+
+        if (rx + this.w < -30 || rx > CANVAS_WIDTH + 30) return;
+
+        const isSuper = (this.type === 'super');
+        const capColor = isSuper ? '#e52521' : '#16a34a'; // Kırmızı (Süper) ya da Yeşil (1-Up)
+
+        // Mantar Şapkası
+        ctx.fillStyle = capColor;
+        ctx.beginPath();
+        ctx.arc(rx + 13, ry + 12, 13, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(rx + 1, ry + 11, 24, 4);
+
+        // Şapka kenar çizgisi
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rx + 13, ry + 12, 13, Math.PI, 0);
+        ctx.stroke();
+
+        // Beyaz Benekler
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(rx + 13, ry + 6, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(rx + 4, ry + 10, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(rx + 22, ry + 10, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sap / Yüz
+        ctx.fillStyle = '#ffedd5';
+        ctx.fillRect(rx + 5, ry + 14, 16, 11);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(rx + 5, ry + 14, 16, 11);
+
+        // Gözler
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(rx + 8, ry + 16, 2, 5);
+        ctx.fillRect(rx + 16, ry + 16, 2, 5);
+      }
+    }
+
+    // --- ATEŞ ÇİÇEĞİ (FIRE FLOWER) ---
+    class FireFlower {
+      constructor(x, y, emerging = true) {
+        this.x = x;
+        this.y = y;
+        this.w = 26;
+        this.h = 26;
+        this.emerging = emerging;
+        this.emergeDistance = 0;
+        this.dead = false;
+        this.animTimer = 0;
+      }
+
+      update(level, player) {
+        if (this.dead) return;
+        this.animTimer += 0.2;
+
+        if (this.emerging) {
+          this.y -= 0.9;
+          this.emergeDistance += 0.9;
+          if (this.emergeDistance >= 26) {
+            this.emerging = false;
+          }
+          return;
+        }
+
+        // Mario ile temas
+        if (!player.isDead && !player.won && this.intersects(player)) {
+          this.dead = true;
+          sound.powerUp();
+          player.getFireFlower();
+          gameState.score += 1000;
+          addScorePopup(this.x, this.y - 10, '🔥 ATEŞ MARIO! +1000');
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx, camX) {
+        if (this.dead) return;
+        const rx = Math.round(this.x - camX);
+        const ry = Math.round(this.y);
+
+        if (rx + this.w < -30 || rx > CANVAS_WIDTH + 30) return;
+
+        // Nostaljik 4 renkli yaprak paleti
+        const frame = Math.floor(this.animTimer) % 4;
+        const petalColors = ['#ea580c', '#eab308', '#ffffff', '#ef4444'];
+        const centerColors = ['#fde047', '#ef4444', '#ea580c', '#ffffff'];
+
+        // Yeşil Sap ve Yapraklar
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(rx + 11, ry + 14, 4, 11);
+        ctx.beginPath();
+        ctx.arc(rx + 8, ry + 20, 4, 0, Math.PI * 2);
+        ctx.arc(rx + 18, ry + 20, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dış Taç Yaprakları
+        ctx.fillStyle = petalColors[frame];
+        ctx.beginPath();
+        ctx.arc(rx + 13, ry + 9, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // İç Halka
+        ctx.fillStyle = centerColors[frame];
+        ctx.beginPath();
+        ctx.arc(rx + 13, ry + 9, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Çiçek Gözleri
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(rx + 10, ry + 7, 2, 4);
+        ctx.fillRect(rx + 14, ry + 7, 2, 4);
+      }
+    }
+
+    // --- OYUNCU ALEV TOPU (PLAYER FIREBALL) ---
+    class PlayerFireball {
+      constructor(x, y, facing = 1) {
+        this.x = x;
+        this.y = y;
+        this.w = 12;
+        this.h = 12;
+        this.vx = facing * 7.5;
+        this.vy = 2.0;
+        this.dead = false;
+        this.animTimer = 0;
+      }
+
+      update(level) {
+        if (this.dead) return;
+        this.animTimer += 0.35;
+
+        // Yatay hareket
+        this.x += this.vx;
+
+        // Blok çarpışması (yatayda duvara çarpınca patlar)
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            this.explode();
+            return;
+          }
+        }
+
+        // Dikey hareket & Yerçekimi ile zıplama
+        this.vy += GRAVITY * 0.9;
+        if (this.vy > 9) this.vy = 9;
+        this.y += this.vy;
+
+        for (let block of level.blocks) {
+          if (!block.passable && this.intersects(block)) {
+            if (this.vy > 0) {
+              this.y = block.y - this.h;
+              this.vy = -5.8; // Zıplama!
+            } else {
+              this.explode();
+              return;
+            }
+          }
+        }
+
+        // Ekran dışı kontrolü
+        if (this.y > CANVAS_HEIGHT + 30 || this.x < cameraX - 80 || this.x > cameraX + CANVAS_WIDTH + 80) {
+          this.dead = true;
+          return;
+        }
+
+        // Düşmanlarla temas
+        for (let enemy of level.enemies) {
+          if (!enemy.dead && this.intersects(enemy)) {
+            enemy.dead = true;
+            sound.kick();
+            gameState.score += 200;
+            addScorePopup(enemy.x, enemy.y, '+200');
+            this.explode();
+            return;
+          }
+        }
+
+        // Bowser ile temas
+        if (level.bowser && !level.bowser.isDead && this.intersects(level.bowser)) {
+          level.bowser.takeDamage();
+          this.explode();
+          return;
+        }
+      }
+
+      explode() {
+        this.dead = true;
+        sound.bump();
+        for (let i = 0; i < 5; i++) {
+          particles.push({
+            x: this.x + 6,
+            y: this.y + 6,
+            vx: (Math.random() - 0.5) * 5,
+            vy: (Math.random() - 0.5) * 5,
+            gravity: 0.15,
+            life: 14,
+            draw(ctx, camX) {
+              ctx.fillStyle = Math.random() > 0.5 ? '#f59e0b' : '#ef4444';
+              ctx.beginPath();
+              ctx.arc(this.x - camX, this.y, 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx, camX) {
+        if (this.dead) return;
+        const rx = Math.round(this.x - camX);
+        const ry = Math.round(this.y);
+
+        if (rx + this.w < -20 || rx > CANVAS_WIDTH + 20) return;
+
+        ctx.save();
+        ctx.translate(rx + 6, ry + 6);
+        ctx.rotate(this.animTimer * 4);
+
+        // Dış parlak alev
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orta alev
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(1, -1, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Beyaz sıcak çekirdek
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    // --- TOPLANABİLİR ALTINLAR ---
+    class Coin {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 20;
+        this.h = 24;
+        this.collected = false;
+        this.animTimer = Math.random() * 10;
+      }
+
+      update(player) {
+        if (this.collected) return;
+        this.animTimer += 0.12;
+
+        if (
+          player.x < this.x + this.w &&
+          player.x + player.w > this.x &&
+          player.y < this.y + this.h &&
+          player.y + player.h > this.y
+        ) {
+          this.collected = true;
+          sound.coin();
+          gameState.coins++;
+          gameState.score += 200;
+          addCoinParticle(this.x, this.y);
+        }
+      }
+
+      draw(ctx, camX) {
+        if (this.collected) return;
+        const rx = this.x - camX;
+        const ry = this.y;
+
+        const scale = Math.abs(Math.sin(this.animTimer));
+        const coinW = Math.max(4, this.w * scale);
+
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(rx + (this.w - coinW) / 2, ry, coinW, this.h);
+        ctx.strokeStyle = '#c89600';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx + (this.w - coinW) / 2, ry, coinW, this.h);
+      }
+    }
+
+    // --- BAYRAK VE BÖLÜM BİTİŞİ (1-1, 1-2, 1-3) ---
+    class Flagpole {
+      constructor(x, groundY) {
+        this.x = x;
+        this.y = groundY - 240;
+        this.poleH = 240;
+        this.flagY = this.y + 10;
+        this.triggered = false;
+      }
+
+      update(player, level) {
+        if (!this.triggered && (player.x + player.w >= this.x)) {
+          this.triggered = true;
+          level.completeLevel();
+        }
+
+        if (this.triggered && this.flagY < this.y + this.poleH - 35) {
+          this.flagY += 3.8;
+        }
+      }
+
+      draw(ctx, camX) {
+        const rx = this.x - camX;
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath();
+        ctx.arc(rx + 4, this.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx + 2, this.y, 5, this.poleH);
+
+        ctx.fillStyle = '#00a800';
+        ctx.beginPath();
+        ctx.moveTo(rx - 30, this.flagY + 15);
+        ctx.lineTo(rx + 2, this.flagY);
+        ctx.lineTo(rx + 2, this.flagY + 30);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#005800';
+        ctx.fillRect(rx - 8, this.y + this.poleH - 10, 25, 10);
+      }
+    }
+
+    // --- SEVİYE OLUŞTURUCU (LEVEL MANAGER) ---
+    class Level {
+      constructor(levelNum = 1) {
+        this.levelNum = levelNum;
+        this.blocks = [];
+        this.enemies = [];
+        this.coins = [];
+        this.mushrooms = [];
+        this.flowers = [];
+        this.playerFireballs = [];
+        this.fireballs = [];
+        this.movingPlatforms = [];
+        this.flag = null;
+        this.axe = null;
+        this.princess = null;
+        this.bowser = null;
+        this.castleX = 2950;
+        this.castleY = 250;
+        this.theme = 'overworld';
+        this.cleared = false;
+        this.clearTimer = 0;
+
+        this.buildLevel(levelNum);
+      }
+
+      completeLevel() {
+        if (this.cleared) return;
+        this.cleared = true;
+        this.clearTimer = 80; // ~1.3 saniye sonra otomatik diğer bölüme geçilir
+        player.won = true;
+        sound.win();
+        gameState.score += 1000;
+        addScorePopup(player.x, player.y - 15, 'BÖLÜM GEÇİLDİ! +1000');
+      }
+
+      buildLevel(num) {
+        const groundY = 380;
+        const groundH = CANVAS_HEIGHT - groundY;
+
+        if (num === 1) {
+          // --- BÖLÜM 1-1: YEŞİL VADİ ---
+          this.theme = 'overworld';
+          weather.setTheme('overworld');
+          container.style.background = '#5c94fc';
+          container.style.borderColor = '#2563eb';
+
+          this.blocks.push(new Block(0, groundY, 700, groundH, 'ground'));
+          this.blocks.push(new Block(780, groundY, 550, groundH, 'ground'));
+          this.blocks.push(new Block(1400, groundY, 600, groundH, 'ground'));
+          this.blocks.push(new Block(2080, groundY, 1100, groundH, 'ground'));
+
+          this.addPipe(350, groundY, 50);
+          this.addPipe(580, groundY, 70);
+          this.addPipe(1050, groundY, 90);
+          this.addPipe(1650, groundY, 65);
+          this.addPipe(2300, groundY, 60);
+
+          this.blocks.push(new Block(220, groundY - 100, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(300, groundY - 100, 32, 32, 'brick'));
+          this.blocks.push(new Block(332, groundY - 100, 32, 32, 'question'));
+          this.blocks.push(new Block(364, groundY - 100, 32, 32, 'brick'));
+          this.blocks.push(new Block(396, groundY - 100, 32, 32, 'question', 'flower'));
+          this.blocks.push(new Block(428, groundY - 100, 32, 32, 'brick'));
+          this.blocks.push(new Block(364, groundY - 200, 32, 32, 'question'));
+
+          this.coins.push(new Coin(336, groundY - 150));
+          this.coins.push(new Coin(368, groundY - 250));
+          this.coins.push(new Coin(400, groundY - 150));
+
+          this.blocks.push(new Block(860, groundY - 100, 32, 32, 'brick'));
+          this.blocks.push(new Block(892, groundY - 100, 32, 32, 'question', '1up'));
+          this.blocks.push(new Block(924, groundY - 100, 32, 32, 'brick'));
+
+          for (let i = 0; i < 4; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(1220 + i * 32, groundY - (j + 1) * 32, 32, 32, 'brick'));
+            }
+          }
+
+          this.blocks.push(new Block(1480, groundY - 90, 120, 24, 'brick'));
+          this.coins.push(new Coin(1500, groundY - 130));
+          this.coins.push(new Coin(1540, groundY - 130));
+          this.coins.push(new Coin(1580, groundY - 130));
+
+          // Gezen Süper Mantar
+          this.mushrooms.push(new Mushroom(1450, groundY - 40, 'super'));
+
+          for (let i = 0; i < 8; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2550 + i * 32, groundY - (j + 1) * 32, 32, 32, 'brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2900, groundY);
+          this.castleX = 2970;
+          this.castleY = groundY - 130;
+
+          this.enemies.push(new Goomba(480, groundY - 40));
+          this.enemies.push(new Goomba(960, groundY - 40));
+          this.enemies.push(new Goomba(1020, groundY - 40));
+          this.enemies.push(new Goomba(1750, groundY - 40));
+          this.enemies.push(new Goomba(1830, groundY - 40));
+          this.enemies.push(new Goomba(2400, groundY - 40));
+
+        } else if (num === 2) {
+          // --- BÖLÜM 1-2: BUZ MAĞARASI (ICE CAVERN) ---
+          this.theme = 'cavern';
+          weather.setTheme('cavern');
+          container.style.background = '#0c1524';
+          container.style.borderColor = '#38bdf8';
+
+          // Tavan buz sarkıtları/blokları
+          for (let i = 0; i < 3000; i += 64) {
+            this.blocks.push(new Block(i, 0, 64, 30, 'ice_brick'));
+          }
+
+          // Zemin & Uçurumlar
+          this.blocks.push(new Block(0, groundY, 600, groundH, 'ice_ground'));
+          this.blocks.push(new Block(690, groundY, 400, groundH, 'ice_ground'));
+          this.blocks.push(new Block(1200, groundY, 500, groundH, 'ice_ground'));
+          this.blocks.push(new Block(1800, groundY, 1200, groundH, 'ice_ground'));
+
+          // Buzdan asılı yüksek köprüler
+          this.blocks.push(new Block(250, groundY - 90, 160, 24, 'ice_brick'));
+          this.blocks.push(new Block(300, groundY - 170, 32, 32, 'ice_question', 'mushroom'));
+          this.coins.push(new Coin(270, groundY - 130));
+          this.coins.push(new Coin(350, groundY - 130));
+
+          // Uçurum üzerinde kristal platformlar
+          this.blocks.push(new Block(610, groundY - 50, 70, 20, 'ice_brick'));
+          this.blocks.push(new Block(1110, groundY - 60, 80, 20, 'ice_brick'));
+
+          // Mağara boruları
+          this.addPipe(480, groundY, 60);
+          this.addPipe(1350, groundY, 80);
+          this.addPipe(1600, groundY, 60);
+
+          // Soru & Kristal Blokları
+          this.blocks.push(new Block(1420, groundY - 100, 32, 32, 'ice_question'));
+          this.blocks.push(new Block(1452, groundY - 100, 32, 32, 'ice_brick'));
+          this.blocks.push(new Block(1484, groundY - 100, 32, 32, 'ice_question', '1up'));
+          this.blocks.push(new Block(1516, groundY - 100, 32, 32, 'ice_brick'));
+
+          this.mushrooms.push(new Mushroom(850, groundY - 40, 'super'));
+
+          // Merdiven
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2350 + i * 32, groundY - (j + 1) * 32, 32, 32, 'ice_brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2750, groundY);
+          this.castleX = 2820;
+          this.castleY = groundY - 130;
+
+          // Koopa ve Goombalar
+          this.enemies.push(new Goomba(380, groundY - 40));
+          this.enemies.push(new Koopa(780, groundY - 40, '#38bdf8')); // Mavi buz kaplumbağası
+          this.enemies.push(new Goomba(1260, groundY - 40));
+          this.enemies.push(new Koopa(1450, groundY - 40, '#22c55e'));
+          this.enemies.push(new Goomba(1900, groundY - 40));
+          this.enemies.push(new Koopa(2100, groundY - 40, '#38bdf8'));
+
+        } else if (num === 3) {
+          // --- BÖLÜM 1-3: YILDIZLI GECE & BULUT PLATFORMLARI ---
+          this.theme = 'night';
+          weather.setTheme('night');
+          container.style.background = '#080c1e';
+          container.style.borderColor = '#818cf8';
+
+          // Başlangıç ve son zeminleri
+          this.blocks.push(new Block(0, groundY, 350, groundH, 'ground'));
+          this.blocks.push(new Block(2500, groundY, 700, groundH, 'ground'));
+
+          // Bulut & Ağaç Platformları
+          this.blocks.push(new Block(380, groundY - 60, 100, 24, 'cloud'));
+          this.coins.push(new Coin(420, groundY - 100));
+
+          // Hareketli Bulut Platform 1
+          const mp1 = new MovingPlatform(540, groundY - 80, 80, 20, 70, 1.3, 'x', 'cloud');
+          this.blocks.push(mp1);
+
+          this.blocks.push(new Block(740, groundY - 120, 110, 24, 'cloud'));
+          this.blocks.push(new Block(770, groundY - 210, 32, 32, 'question', 'mushroom'));
+          this.coins.push(new Coin(750, groundY - 160));
+          this.coins.push(new Coin(810, groundY - 160));
+
+          // Hareketli Bulut Platform 2 (Dikey)
+          const mp2 = new MovingPlatform(920, groundY - 90, 80, 20, 50, 1.1, 'y', 'cloud');
+          this.blocks.push(mp2);
+
+          this.blocks.push(new Block(1070, groundY - 140, 130, 24, 'cloud'));
+          this.blocks.push(new Block(1250, groundY - 100, 140, 24, 'cloud'));
+          this.coins.push(new Coin(1280, groundY - 140));
+          this.coins.push(new Coin(1320, groundY - 140));
+          this.coins.push(new Coin(1360, groundY - 140));
+
+          this.mushrooms.push(new Mushroom(1260, groundY - 130, 'super'));
+
+          // Uzun atlama ve hareketli platform 3
+          const mp3 = new MovingPlatform(1480, groundY - 80, 90, 20, 90, 1.5, 'x', 'cloud');
+          this.blocks.push(mp3);
+
+          this.blocks.push(new Block(1720, groundY - 110, 160, 24, 'cloud'));
+          this.blocks.push(new Block(1780, groundY - 200, 32, 32, 'question'));
+
+          const mp4 = new MovingPlatform(1980, groundY - 100, 80, 20, 80, 1.4, 'x', 'cloud');
+          this.blocks.push(mp4);
+
+          this.blocks.push(new Block(2150, groundY - 70, 120, 24, 'cloud'));
+
+          // Bitiş Merdiveni
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2520 + i * 32, groundY - (j + 1) * 32, 32, 32, 'brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2850, groundY);
+          this.castleX = 2920;
+          this.castleY = groundY - 130;
+
+          // Hızlı Düşmanlar
+          this.enemies.push(new Goomba(250, groundY - 40));
+          this.enemies.push(new Koopa(760, groundY - 160, '#ef4444')); // Kırmızı kaplumbağa
+          this.enemies.push(new Koopa(1100, groundY - 180, '#22c55e'));
+          this.enemies.push(new Goomba(1300, groundY - 140));
+          this.enemies.push(new Koopa(1760, groundY - 150, '#ef4444'));
+
+        } else if (num === 4) {
+          // --- BÖLÜM 1-4: BOWSER KALESİ (BOSS FIGHT) ---
+          this.theme = 'castle';
+          weather.setTheme('castle');
+          container.style.background = '#1a0d14';
+          container.style.borderColor = '#ef4444';
+
+          // Giriş Koridoru
+          this.blocks.push(new Block(0, groundY, 700, groundH, 'castle_ground'));
+
+          // Lav Çukuru
+          this.blocks.push(new Block(700, groundY + 30, 1400, groundH - 30, 'lava'));
+
+          // Lav üzeri taş adacıklar
+          this.blocks.push(new Block(850, groundY - 50, 80, 24, 'castle_brick'));
+          this.blocks.push(new Block(1050, groundY - 70, 90, 24, 'castle_brick'));
+          this.blocks.push(new Block(1250, groundY - 50, 80, 24, 'castle_brick'));
+
+          this.coins.push(new Coin(880, groundY - 90));
+          this.coins.push(new Coin(1080, groundY - 110));
+          this.coins.push(new Coin(1280, groundY - 90));
+
+          // Orta Kale Kulesi
+          this.blocks.push(new Block(1420, groundY, 300, groundH, 'castle_ground'));
+          this.blocks.push(new Block(1500, groundY - 100, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(1532, groundY - 100, 32, 32, 'castle_brick'));
+          this.blocks.push(new Block(1564, groundY - 100, 32, 32, 'question', 'flower'));
+
+          this.mushrooms.push(new Mushroom(450, groundY - 40, '1up'));
+
+          // Büyük Asma Köprü (Bowser'ın bulunduğu yer)
+          this.bridgeStartX = 1800;
+          this.bridgeBlocks = [];
+          for (let bx = 1800; bx < 2380; bx += 32) {
+            const b = new Block(bx, groundY - 30, 32, 16, 'bridge');
+            this.blocks.push(b);
+            this.bridgeBlocks.push(b);
+          }
+
+          // Balta ve Çıkış Zemini
+          this.blocks.push(new Block(2380, groundY - 30, 400, groundH + 30, 'castle_ground'));
+
+          // Altın Balta (Axe)
+          this.axe = new Axe(2440, groundY - 65);
+
+          // Boss: Bowser
+          this.bowser = new Bowser(2220, groundY - 95);
+
+          // Muhafız Düşmanlar
+          this.enemies.push(new Goomba(400, groundY - 40));
+          this.enemies.push(new Koopa(550, groundY - 40, '#ef4444'));
+          this.enemies.push(new Koopa(1520, groundY - 40, '#ef4444'));
+
+        } else if (num === 5) {
+          // --- BÖLÜM 2-1: GÜNEŞLİ ÇÖL ---
+          this.theme = 'desert';
+          weather.setTheme('desert');
+          container.style.background = '#d97706';
+          container.style.borderColor = '#f59e0b';
+
+          // Kum Tepeleri ve Kanyon Zeminleri
+          this.blocks.push(new Block(0, groundY, 650, groundH, 'desert_ground'));
+          this.blocks.push(new Block(750, groundY, 500, groundH, 'desert_ground'));
+          this.blocks.push(new Block(1380, groundY, 600, groundH, 'desert_ground'));
+          this.blocks.push(new Block(2100, groundY, 1100, groundH, 'desert_ground'));
+
+          // Kanyonlar üzerinde hareketli kumtaşı platformları
+          this.blocks.push(new MovingPlatform(655, groundY - 40, 85, 20, 45, 1.2, 'y', 'desert_brick'));
+          this.blocks.push(new MovingPlatform(1260, groundY - 50, 90, 20, 60, 1.4, 'x', 'desert_brick'));
+
+          // Kum Boruları
+          this.addPipe(340, groundY, 55);
+          this.addPipe(540, groundY, 75);
+          this.addPipe(1020, groundY, 60);
+          this.addPipe(1650, groundY, 80);
+          this.addPipe(2250, groundY, 60);
+
+          // Soru ve Kumtaşı Blokları
+          this.blocks.push(new Block(220, groundY - 100, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(252, groundY - 100, 32, 32, 'desert_brick'));
+          this.blocks.push(new Block(284, groundY - 100, 32, 32, 'question'));
+          this.blocks.push(new Block(316, groundY - 100, 32, 32, 'desert_brick'));
+
+          this.coins.push(new Coin(230, groundY - 140));
+          this.coins.push(new Coin(295, groundY - 140));
+
+          this.blocks.push(new Block(860, groundY - 100, 32, 32, 'desert_brick'));
+          this.blocks.push(new Block(892, groundY - 100, 32, 32, 'question'));
+          this.blocks.push(new Block(924, groundY - 100, 32, 32, 'desert_brick'));
+          this.blocks.push(new Block(892, groundY - 190, 32, 32, 'question', '1up'));
+
+          this.coins.push(new Coin(898, groundY - 230));
+
+          // Yüksek Kumtaşı Sırası
+          this.blocks.push(new Block(1450, groundY - 90, 130, 24, 'desert_brick'));
+          this.coins.push(new Coin(1470, groundY - 130));
+          this.coins.push(new Coin(1510, groundY - 130));
+          this.coins.push(new Coin(1550, groundY - 130));
+
+          this.mushrooms.push(new Mushroom(1400, groundY - 40, 'super'));
+
+          // Merdiven
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2500 + i * 32, groundY - (j + 1) * 32, 32, 32, 'desert_brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2850, groundY);
+          this.castleX = 2920;
+          this.castleY = groundY - 130;
+
+          // Düşmanlar (Sarı Çöl Koopaları ve Goombalar)
+          this.enemies.push(new Goomba(420, groundY - 40));
+          this.enemies.push(new Koopa(850, groundY - 40, '#eab308'));
+          this.enemies.push(new Goomba(980, groundY - 40));
+          this.enemies.push(new Koopa(1500, groundY - 130, '#eab308'));
+          this.enemies.push(new Goomba(1800, groundY - 40));
+          this.enemies.push(new Koopa(2350, groundY - 40, '#ca8a04'));
+
+        } else if (num === 6) {
+          // --- BÖLÜM 2-2: ANTİK PİRAMİT (PYRAMID TOMB) ---
+          this.theme = 'pyramid';
+          weather.setTheme('pyramid');
+          container.style.background = '#271206';
+          container.style.borderColor = '#d97706';
+
+          // Piramit Tavanı
+          for (let i = 0; i < 3000; i += 64) {
+            this.blocks.push(new Block(i, 0, 64, 30, 'pyramid_brick'));
+          }
+
+          // Zemin ve Tuzak Boşlukları
+          this.blocks.push(new Block(0, groundY, 550, groundH, 'pyramid_brick'));
+          this.blocks.push(new Block(640, groundY, 450, groundH, 'pyramid_brick'));
+          this.blocks.push(new Block(1180, groundY, 420, groundH, 'pyramid_brick'));
+          this.blocks.push(new Block(1680, groundY, 1300, groundH, 'pyramid_brick'));
+
+          // Antik Sütunlar ve Asılı Odalar
+          this.blocks.push(new Block(260, groundY - 80, 140, 24, 'pyramid_brick'));
+          this.blocks.push(new Block(300, groundY - 160, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(332, groundY - 160, 32, 32, 'question'));
+          this.coins.push(new Coin(280, groundY - 120));
+          this.coins.push(new Coin(380, groundY - 120));
+
+          // Tuzak Çukurları üzerinde süzülen kumtaşı platformları
+          this.blocks.push(new MovingPlatform(560, groundY - 45, 70, 20, 35, 1.2, 'y', 'pyramid_brick'));
+          this.blocks.push(new MovingPlatform(1100, groundY - 55, 75, 20, 40, 1.3, 'y', 'pyramid_brick'));
+
+          // Hiyeroglif Soru Blokları & Gizli Hazine
+          this.blocks.push(new Block(800, groundY - 90, 32, 32, 'pyramid_brick'));
+          this.blocks.push(new Block(832, groundY - 90, 32, 32, 'question', '1up'));
+          this.blocks.push(new Block(864, groundY - 90, 32, 32, 'pyramid_brick'));
+
+          this.blocks.push(new Block(1350, groundY - 100, 160, 24, 'pyramid_brick'));
+          this.coins.push(new Coin(1370, groundY - 140));
+          this.coins.push(new Coin(1410, groundY - 140));
+          this.coins.push(new Coin(1450, groundY - 140));
+          this.coins.push(new Coin(1490, groundY - 140));
+
+          this.mushrooms.push(new Mushroom(1360, groundY - 140, 'super'));
+
+          // Piramit Merdiveni
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2280 + i * 32, groundY - (j + 1) * 32, 32, 32, 'pyramid_brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2680, groundY);
+          this.castleX = 2750;
+          this.castleY = groundY - 130;
+
+          // Hızlı Muhafızlar
+          this.enemies.push(new Goomba(380, groundY - 40));
+          this.enemies.push(new Koopa(740, groundY - 40, '#b45309'));
+          this.enemies.push(new Koopa(1240, groundY - 40, '#dc2626'));
+          this.enemies.push(new Goomba(1750, groundY - 40));
+          this.enemies.push(new Koopa(1920, groundY - 40, '#b45309'));
+          this.enemies.push(new Goomba(2050, groundY - 40));
+
+        } else if (num === 7) {
+          // --- BÖLÜM 3-1: DEV MANTAR TEPELERİ ---
+          this.theme = 'mushroom';
+          weather.setTheme('mushroom');
+          container.style.background = '#064e3b';
+          container.style.borderColor = '#10b981';
+
+          // Başlangıç ve bitiş zeminleri
+          this.blocks.push(new Block(0, groundY, 320, groundH, 'ground'));
+          this.blocks.push(new Block(2500, groundY, 700, groundH, 'ground'));
+
+          // Dev Mantarlar (Sap + Geniş Şapka)
+          // Mantar 1 (Kırmızı)
+          this.blocks.push(new Block(420, groundY - 90, 36, 90, 'mushroom_stem'));
+          this.blocks.push(new Block(370, groundY - 110, 136, 24, 'mushroom_top'));
+          this.coins.push(new Coin(430, groundY - 150));
+
+          // Mantar 2 (Yüksek)
+          this.blocks.push(new Block(660, groundY - 150, 36, 150, 'mushroom_stem'));
+          this.blocks.push(new Block(600, groundY - 170, 156, 24, 'mushroom_top'));
+          this.blocks.push(new Block(662, groundY - 260, 32, 32, 'question', 'flower'));
+          this.coins.push(new Coin(620, groundY - 210));
+          this.coins.push(new Coin(710, groundY - 210));
+
+          this.mushrooms.push(new Mushroom(380, groundY - 130, 'super'));
+
+          // Mantarlar Arası Bulut Asansör 1
+          this.blocks.push(new MovingPlatform(820, groundY - 100, 75, 20, 60, 1.3, 'x', 'cloud'));
+
+          // Mantar 3
+          this.blocks.push(new Block(1020, groundY - 110, 36, 110, 'mushroom_stem'));
+          this.blocks.push(new Block(960, groundY - 130, 156, 24, 'mushroom_top'));
+          this.coins.push(new Coin(1000, groundY - 170));
+          this.coins.push(new Coin(1070, groundY - 170));
+
+          this.mushrooms.push(new Mushroom(980, groundY - 150, '1up'));
+
+          // Dikey Hareketli Bulut Asansör 2
+          this.blocks.push(new MovingPlatform(1180, groundY - 120, 80, 20, 70, 1.2, 'y', 'cloud'));
+
+          // Mantar 4
+          this.blocks.push(new Block(1380, groundY - 160, 40, 160, 'mushroom_stem'));
+          this.blocks.push(new Block(1320, groundY - 180, 160, 24, 'mushroom_top'));
+          this.blocks.push(new Block(1384, groundY - 270, 32, 32, 'question', '1up'));
+          this.coins.push(new Coin(1350, groundY - 220));
+          this.coins.push(new Coin(1430, groundY - 220));
+
+          // Mantarlar Arası Bulut Asansör 3
+          this.blocks.push(new MovingPlatform(1560, groundY - 110, 90, 20, 90, 1.5, 'x', 'cloud'));
+
+          // Mantar 5
+          this.blocks.push(new Block(1800, groundY - 100, 36, 100, 'mushroom_stem'));
+          this.blocks.push(new Block(1740, groundY - 120, 156, 24, 'mushroom_top'));
+
+          // Mantar 6
+          this.blocks.push(new Block(2020, groundY - 130, 36, 130, 'mushroom_stem'));
+          this.blocks.push(new Block(1960, groundY - 150, 156, 24, 'mushroom_top'));
+          this.coins.push(new Coin(2030, groundY - 190));
+
+          // Mantar 7
+          this.blocks.push(new Block(2240, groundY - 70, 36, 70, 'mushroom_stem'));
+          this.blocks.push(new Block(2180, groundY - 90, 156, 24, 'mushroom_top'));
+
+          // Merdiven
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2520 + i * 32, groundY - (j + 1) * 32, 32, 32, 'brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2850, groundY);
+          this.castleX = 2920;
+          this.castleY = groundY - 130;
+
+          // Düşmanlar (Mantar Tepelerindeki Koopa ve Goombalar)
+          this.enemies.push(new Goomba(220, groundY - 40));
+          this.enemies.push(new Koopa(620, groundY - 210, '#10b981'));
+          this.enemies.push(new Koopa(980, groundY - 170, '#ef4444'));
+          this.enemies.push(new Koopa(1340, groundY - 220, '#10b981'));
+          this.enemies.push(new Goomba(1760, groundY - 160));
+          this.enemies.push(new Koopa(1980, groundY - 190, '#ef4444'));
+
+        } else if (num === 8) {
+          // --- BÖLÜM 3-2: HAYALETLİ ORMAN ---
+          this.theme = 'ghost';
+          weather.setTheme('ghost');
+          container.style.background = '#0e031c';
+          container.style.borderColor = '#a855f7';
+
+          // Mor Zemin Adacıkları ve Boşluklar
+          this.blocks.push(new Block(0, groundY, 400, groundH, 'ghost_brick'));
+          this.blocks.push(new Block(500, groundY, 450, groundH, 'ghost_brick'));
+          this.blocks.push(new Block(1050, groundY, 500, groundH, 'ghost_brick'));
+          this.blocks.push(new Block(1650, groundY, 450, groundH, 'ghost_brick'));
+          this.blocks.push(new Block(2250, groundY, 900, groundH, 'ghost_brick'));
+
+          // Boşluklar üzerinde hareketli hayalet platformlar
+          this.blocks.push(new MovingPlatform(405, groundY - 60, 80, 20, 50, 1.4, 'y', 'ghost_brick'));
+          this.blocks.push(new MovingPlatform(960, groundY - 50, 80, 20, 60, 1.3, 'x', 'ghost_brick'));
+          this.blocks.push(new MovingPlatform(1560, groundY - 70, 80, 20, 70, 1.5, 'y', 'ghost_brick'));
+          this.blocks.push(new MovingPlatform(2110, groundY - 50, 80, 20, 60, 1.4, 'x', 'ghost_brick'));
+
+          // Yüksek Mor Bloklar ve Soru Kutuları
+          this.blocks.push(new Block(240, groundY - 90, 32, 32, 'ghost_brick'));
+          this.blocks.push(new Block(272, groundY - 90, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(304, groundY - 90, 32, 32, 'ghost_brick'));
+          this.coins.push(new Coin(278, groundY - 130));
+
+          this.blocks.push(new Block(680, groundY - 100, 120, 24, 'ghost_brick'));
+          this.coins.push(new Coin(700, groundY - 140));
+          this.coins.push(new Coin(740, groundY - 140));
+          this.coins.push(new Coin(780, groundY - 140));
+
+          this.blocks.push(new Block(1220, groundY - 100, 32, 32, 'question', '1up'));
+          this.blocks.push(new Block(1252, groundY - 100, 32, 32, 'ghost_brick'));
+          this.blocks.push(new Block(1284, groundY - 100, 32, 32, 'question'));
+
+          this.mushrooms.push(new Mushroom(1680, groundY - 40, 'super'));
+
+          this.blocks.push(new Block(1750, groundY - 90, 140, 24, 'ghost_brick'));
+          this.coins.push(new Coin(1780, groundY - 130));
+          this.coins.push(new Coin(1840, groundY - 130));
+
+          // Merdiven
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2450 + i * 32, groundY - (j + 1) * 32, 32, 32, 'ghost_brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2800, groundY);
+          this.castleX = 2870;
+          this.castleY = groundY - 130;
+
+          // Hayalet Muhafızları (Mor Koopa & Hızlı Goombalar)
+          this.enemies.push(new Goomba(300, groundY - 40));
+          this.enemies.push(new Koopa(620, groundY - 40, '#a855f7'));
+          this.enemies.push(new Koopa(1120, groundY - 40, '#7e22ce'));
+          this.enemies.push(new Goomba(1350, groundY - 40));
+          this.enemies.push(new Koopa(1800, groundY - 40, '#a855f7'));
+          this.enemies.push(new Goomba(2320, groundY - 40));
+
+        } else if (num === 9) {
+          // --- BÖLÜM 4-1: LAV DAĞI (VOLCANIC MOUNTAIN) ---
+          this.theme = 'volcano';
+          weather.setTheme('volcano');
+          container.style.background = '#1a0505';
+          container.style.borderColor = '#f97316';
+
+          // Giriş Bazalt Zemini
+          this.blocks.push(new Block(0, groundY, 480, groundH, 'volcano_ground'));
+
+          // Lav Çukurları
+          this.blocks.push(new Block(480, groundY + 30, 400, groundH - 30, 'lava'));
+          this.blocks.push(new Block(880, groundY, 420, groundH, 'volcano_ground'));
+          this.blocks.push(new Block(1300, groundY + 30, 500, groundH - 30, 'lava'));
+          this.blocks.push(new Block(1800, groundY, 1300, groundH, 'volcano_ground'));
+
+          // Lav üzeri taş sütunlar & hareketli bazalt platformlar
+          this.blocks.push(new Block(580, groundY - 45, 75, 24, 'volcano_brick'));
+          this.blocks.push(new MovingPlatform(720, groundY - 55, 75, 20, 45, 1.3, 'y', 'volcano_brick'));
+
+          this.coins.push(new Coin(600, groundY - 85));
+
+          // Orta Yanardağ Tepesi
+          this.blocks.push(new Block(960, groundY - 90, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(992, groundY - 90, 32, 32, 'volcano_brick'));
+          this.blocks.push(new Block(1024, groundY - 90, 32, 32, 'question', '1up'));
+          this.coins.push(new Coin(998, groundY - 130));
+
+          this.mushrooms.push(new Mushroom(1850, groundY - 40, 'super'));
+
+          // 2. Lav Çukuru üzeri hareketli platformlar
+          this.blocks.push(new MovingPlatform(1400, groundY - 50, 80, 20, 60, 1.4, 'x', 'volcano_brick'));
+          this.blocks.push(new MovingPlatform(1620, groundY - 60, 80, 20, 50, 1.3, 'y', 'volcano_brick'));
+
+          this.coins.push(new Coin(1440, groundY - 90));
+          this.coins.push(new Coin(1660, groundY - 100));
+
+          // Kale Giriş Merdiveni
+          for (let i = 0; i < 7; i++) {
+            for (let j = 0; j <= i; j++) {
+              this.blocks.push(new Block(2350 + i * 32, groundY - (j + 1) * 32, 32, 32, 'volcano_brick'));
+            }
+          }
+
+          this.flag = new Flagpole(2750, groundY);
+          this.castleX = 2820;
+          this.castleY = groundY - 130;
+
+          // Ateş Koopaları & Düşmanlar
+          this.enemies.push(new Goomba(340, groundY - 40));
+          this.enemies.push(new Koopa(920, groundY - 40, '#f97316'));
+          this.enemies.push(new Koopa(1080, groundY - 40, '#ef4444'));
+          this.enemies.push(new Goomba(1880, groundY - 40));
+          this.enemies.push(new Koopa(2050, groundY - 40, '#f97316'));
+
+        } else if (num === 10) {
+          // --- BÖLÜM 4-2: BOWSER'IN BÜYÜK ŞATOSU (FİNAL BOSS) ---
+          this.theme = 'final_castle';
+          weather.setTheme('castle');
+          container.style.background = '#0e0208';
+          container.style.borderColor = '#dc2626';
+
+          // Giriş Koridoru
+          this.blocks.push(new Block(0, groundY, 650, groundH, 'castle_ground'));
+
+          // Devasa Lav Denizi
+          this.blocks.push(new Block(650, groundY + 30, 1750, groundH - 30, 'lava'));
+
+          // Lav üzeri tehlikeli kaleler ve taş adalar
+          this.blocks.push(new Block(750, groundY - 50, 75, 24, 'castle_brick'));
+          this.blocks.push(new MovingPlatform(900, groundY - 70, 75, 20, 50, 1.4, 'y', 'castle_brick'));
+          this.blocks.push(new Block(1060, groundY - 50, 80, 24, 'castle_brick'));
+          this.blocks.push(new MovingPlatform(1220, groundY - 60, 80, 20, 60, 1.3, 'x', 'castle_brick'));
+
+          this.coins.push(new Coin(775, groundY - 90));
+          this.coins.push(new Coin(1090, groundY - 90));
+
+          // Orta Kale Sığınağı
+          this.blocks.push(new Block(1380, groundY, 320, groundH, 'castle_ground'));
+          this.blocks.push(new Block(1440, groundY - 100, 32, 32, 'question', 'mushroom'));
+          this.blocks.push(new Block(1472, groundY - 100, 32, 32, 'question', 'flower'));
+          this.blocks.push(new Block(1504, groundY - 100, 32, 32, 'question', '1up'));
+          this.blocks.push(new Block(1536, groundY - 100, 32, 32, 'castle_brick'));
+          this.coins.push(new Coin(1488, groundY - 140));
+
+          this.mushrooms.push(new Mushroom(350, groundY - 40, 'super'));
+
+          // Devasa Asma Köprü (Bowser'ın bulunduğu yer)
+          this.bridgeStartX = 1750;
+          this.bridgeBlocks = [];
+          for (let bx = 1750; bx < 2400; bx += 32) {
+            const b = new Block(bx, groundY - 30, 32, 16, 'bridge');
+            this.blocks.push(b);
+            this.bridgeBlocks.push(b);
+          }
+
+          // Balta ve Prenses Taht Odası Zemini
+          this.blocks.push(new Block(2400, groundY - 30, 500, groundH + 30, 'castle_ground'));
+
+          // Altın Balta (Axe)
+          this.axe = new Axe(2460, groundY - 65);
+
+          // Prenses Peach (Nihai Kurtuluş!)
+          this.princess = new Princess(2640, groundY - 70);
+
+          // Mega Boss: Bowser!
+          this.bowser = new Bowser(2200, groundY - 95);
+
+          // Şato Muhafızları
+          this.enemies.push(new Goomba(320, groundY - 40));
+          this.enemies.push(new Koopa(480, groundY - 40, '#ef4444'));
+          this.enemies.push(new Koopa(1450, groundY - 40, '#dc2626'));
+          this.enemies.push(new Goomba(1580, groundY - 40));
+        }
+      }
+
+      collapseBridge() {
+        // Asma köprüyü çökert
+        if (this.bridgeBlocks) {
+          this.bridgeBlocks.forEach((block, idx) => {
+            setTimeout(() => {
+              block.passable = true;
+              block.y += 200;
+            }, idx * 40);
+          });
+        }
+        if (this.bowser) {
+          setTimeout(() => {
+            this.bowser.isDead = true;
+          }, 450);
+        }
+      }
+
+      addPipe(x, groundY, height) {
+        this.blocks.push(new Block(x, groundY - height, 48, height, 'pipe'));
+      }
+
+      update(player) {
+        for (let b of this.blocks) b.update();
+        for (let c of this.coins) c.update(player);
+        for (let m of this.mushrooms) m.update(this, player);
+        this.mushrooms = this.mushrooms.filter(m => !m.dead);
+
+        for (let fl of this.flowers) fl.update(this, player);
+        this.flowers = this.flowers.filter(fl => !fl.dead);
+
+        for (let pfb of this.playerFireballs) pfb.update(this);
+        this.playerFireballs = this.playerFireballs.filter(pfb => !pfb.dead);
+
+        for (let e of this.enemies) e.update(this, player);
+        this.enemies = this.enemies.filter(e => !e.dead);
+
+        for (let fb of this.fireballs) fb.update(player);
+        this.fireballs = this.fireballs.filter(fb => !fb.dead);
+
+        if (this.bowser) this.bowser.update(this, player);
+        if (this.flag) this.flag.update(player, this);
+        if (this.axe) this.axe.update(player, this);
+
+        // Bölüm tamamlandıysa geri say ve otomatik diğer bölüme geç!
+        if (this.cleared) {
+          this.clearTimer--;
+          if (this.clearTimer <= 0) {
+            nextLevel();
+          }
+        }
+
+        // Lav teması kontrolü
+        if (!player.isDead) {
+          for (let b of this.blocks) {
+            if (b.type === 'lava' && player.intersects(b)) {
+              player.die();
+              break;
+            }
+          }
+        }
+      }
+
+      draw(ctx, camX) {
+        weather.drawBackgroundDecor(ctx, camX);
+        this.drawScenery(ctx, camX);
+
+        for (let b of this.blocks) b.draw(ctx, camX);
+        for (let c of this.coins) c.draw(ctx, camX);
+        for (let m of this.mushrooms) m.draw(ctx, camX);
+        for (let fl of this.flowers) fl.draw(ctx, camX);
+        for (let e of this.enemies) e.draw(ctx, camX);
+        for (let fb of this.fireballs) fb.draw(ctx, camX);
+        for (let pfb of this.playerFireballs) pfb.draw(ctx, camX);
+
+        if (this.bowser) this.bowser.draw(ctx, camX);
+        if (this.axe) this.axe.draw(ctx, camX);
+        if (this.princess) this.princess.draw(ctx, camX);
+        if (this.flag) {
+          this.drawCastle(ctx, camX);
+          this.flag.draw(ctx, camX);
+        }
+      }
+
+      drawScenery(ctx, camX) {
+        if (this.theme === 'overworld' || this.theme === 'snow') {
+          // Bulutlar
+          ctx.fillStyle = '#ffffff';
+          for (let i = 0; i < 15; i++) {
+            const cx = (i * 260) - camX * 0.3;
+            const cy = 60 + (i % 3) * 30;
+            if (cx > -100 && cx < CANVAS_WIDTH + 100) {
+              ctx.beginPath();
+              ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+              ctx.arc(cx + 18, cy - 8, 22, 0, Math.PI * 2);
+              ctx.arc(cx + 36, cy, 20, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Yemyeşil Klasik Mario Tepeleri (Kar yok!)
+          for (let i = 0; i < 10; i++) {
+            const hx = (i * 400) - camX * 0.5;
+            if (hx > -200 && hx < CANVAS_WIDTH + 200) {
+              ctx.fillStyle = '#00a800';
+              ctx.beginPath();
+              ctx.arc(hx, 380, 70, Math.PI, 0);
+              ctx.fill();
+              ctx.strokeStyle = '#006800';
+              ctx.lineWidth = 3;
+              ctx.stroke();
+
+              // Tepe üstü açık yeşil desenler
+              ctx.fillStyle = '#50e050';
+              ctx.beginPath();
+              ctx.arc(hx - 15, 340, 6, 0, Math.PI * 2);
+              ctx.arc(hx + 20, 350, 8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (this.theme === 'cavern') {
+          // Buz sarkıtları
+          ctx.fillStyle = '#1e3a5f';
+          for (let i = 0; i < 20; i++) {
+            const sx = (i * 180) - camX * 0.4;
+            ctx.beginPath();
+            ctx.moveTo(sx, 30);
+            ctx.lineTo(sx + 20, 90 + (i % 4) * 20);
+            ctx.lineTo(sx + 40, 30);
+            ctx.fill();
+          }
+        } else if (this.theme === 'desert') {
+          // Dev Çöl Güneşi
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(680 - camX * 0.05, 80, 36, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Uzak Piramitler
+          ctx.fillStyle = '#b45309';
+          for (let i = 0; i < 6; i++) {
+            const px = (i * 480) - camX * 0.25;
+            ctx.beginPath();
+            ctx.moveTo(px, 380);
+            ctx.lineTo(px + 120, 210);
+            ctx.lineTo(px + 240, 380);
+            ctx.fill();
+          }
+          // Kaktüsler
+          ctx.fillStyle = '#15803d';
+          for (let i = 0; i < 10; i++) {
+            const kx = (i * 320 + 80) - camX * 0.6;
+            ctx.fillRect(kx, 320, 16, 60);
+            ctx.fillRect(kx - 12, 335, 12, 8);
+            ctx.fillRect(kx - 12, 322, 8, 14);
+            ctx.fillRect(kx + 16, 342, 12, 8);
+            ctx.fillRect(kx + 20, 328, 8, 14);
+          }
+        } else if (this.theme === 'pyramid') {
+          // Antik Meşaleler & Hiyeroglif Sütunlar
+          ctx.fillStyle = '#451a03';
+          for (let i = 0; i < 12; i++) {
+            const px = (i * 260) - camX * 0.35;
+            ctx.fillRect(px, 80, 48, 300);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(px - 8, 80, 64, 16);
+            ctx.fillRect(px - 8, 360, 64, 20);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(px + 18, 200, 12, 12);
+            ctx.fillStyle = '#451a03';
+          }
+        } else if (this.theme === 'mushroom') {
+          // Arka Planda Dev Mantar Ağaçları
+          for (let i = 0; i < 8; i++) {
+            const mx = (i * 380) - camX * 0.3;
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(mx + 45, 180, 30, 200);
+            ctx.fillStyle = (i % 2 === 0) ? '#dc2626' : '#2563eb';
+            ctx.beginPath();
+            ctx.arc(mx + 60, 180, 70, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(mx + 35, 150, 12, 0, Math.PI * 2);
+            ctx.arc(mx + 85, 150, 12, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (this.theme === 'ghost') {
+          // Ürpertici Kuru Ağaçlar
+          ctx.fillStyle = '#2e1065';
+          for (let i = 0; i < 10; i++) {
+            const gx = (i * 300) - camX * 0.35;
+            ctx.fillRect(gx + 20, 200, 20, 180);
+            ctx.beginPath();
+            ctx.moveTo(gx + 20, 230);
+            ctx.lineTo(gx - 25, 180);
+            ctx.lineTo(gx - 18, 175);
+            ctx.lineTo(gx + 20, 220);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(gx + 40, 250);
+            ctx.lineTo(gx + 75, 190);
+            ctx.lineTo(gx + 68, 185);
+            ctx.lineTo(gx + 40, 240);
+            ctx.fill();
+          }
+        } else if (this.theme === 'volcano') {
+          // Volkanik Duman Püskürten Dağlar
+          ctx.fillStyle = '#1c1917';
+          for (let i = 0; i < 7; i++) {
+            const vx = (i * 440) - camX * 0.3;
+            ctx.beginPath();
+            ctx.moveTo(vx, 380);
+            ctx.lineTo(vx + 100, 150);
+            ctx.lineTo(vx + 140, 150);
+            ctx.lineTo(vx + 240, 380);
+            ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(vx + 100, 150, 40, 10);
+            ctx.fillStyle = '#1c1917';
+          }
+        } else if (this.theme === 'castle' || this.theme === 'final_castle') {
+          // Kale meşaleleri & taş kemerler
+          ctx.fillStyle = '#2c1e28';
+          for (let i = 0; i < 15; i++) {
+            const kx = (i * 240) - camX * 0.3;
+            ctx.fillRect(kx, 120, 40, 200);
+            ctx.beginPath();
+            ctx.arc(kx + 20, 120, 20, Math.PI, 0);
+            ctx.fill();
+
+            // Meşale alevi
+            const flicker = Math.sin(Date.now() * 0.01 + i) * 3;
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(kx + 20, 190 + flicker, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(kx + 20, 190 + flicker, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#2c1e28';
+          }
+        }
+      }
+
+      drawCastle(ctx, camX) {
+        const cx = this.castleX - camX;
+        const cy = this.castleY;
+
+        ctx.fillStyle = '#b84418';
+        ctx.fillRect(cx, cy, 110, 130);
+        ctx.fillRect(cx - 10, cy - 20, 35, 30);
+        ctx.fillRect(cx + 40, cy - 35, 30, 45);
+        ctx.fillRect(cx + 85, cy - 20, 35, 30);
+
+        ctx.fillStyle = '#822806';
+        ctx.fillRect(cx - 10, cy - 20, 35, 4);
+        ctx.fillRect(cx + 40, cy - 35, 30, 4);
+        ctx.fillRect(cx + 85, cy - 20, 35, 4);
+
+        ctx.fillStyle = '#000';
+        ctx.fillRect(cx + 35, cy + 60, 40, 70);
+        ctx.beginPath();
+        ctx.arc(cx + 55, cy + 60, 20, Math.PI, 0);
+        ctx.fill();
+      }
+    }
+
+    // --- OYUN DURUMU & YÖNETİMİ ---
+    const gameState = {
+      score: 0,
+      coins: 0,
+      lives: 3,
+      currentLevel: 1,
+      state: 'PLAYING', // PLAYING, INTERMISSION, GAMEOVER, VICTORY
+      intermissionTimer: 0
+    };
+
+    let player = new Player();
+    let level = new Level(1);
+    let cameraX = 0;
+    let prevCameraX = 0;
+
+    const levelNames = {
+      1: '1-1: YEŞİL VADİ',
+      2: '1-2: BUZ MAĞARASI',
+      3: '1-3: YILDIZLI GECE',
+      4: '1-4: BUZ KALESİ',
+      5: '2-1: GÜNEŞLİ ÇÖL',
+      6: '2-2: ANTİK PİRAMİT',
+      7: '3-1: DEV MANTARLAR',
+      8: '3-2: HAYALETLİ ORMAN',
+      9: '4-1: LAV DAĞI',
+      10: '4-2: BÜYÜK ŞATO'
+    };
+
+    const levelCodes = {
+      1: '1-1',
+      2: '1-2',
+      3: '1-3',
+      4: '1-4',
+      5: '2-1',
+      6: '2-2',
+      7: '3-1',
+      8: '3-2',
+      9: '4-1',
+      10: '4-2'
+    };
+
+    function updateLevelButtons() {
+      const btns = document.querySelectorAll('.lvl-btn');
+      btns.forEach((btn, idx) => {
+        if (idx + 1 === gameState.currentLevel) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+    }
+
+    function selectLevel(lvlNum) {
+      sound.init();
+      gameState.currentLevel = lvlNum;
+      gameState.state = 'PLAYING';
+      loadLevel(lvlNum);
+      updateLevelButtons();
+    }
+
+    function loadLevel(lvlNum) {
+      particles = [];
+      popups = [];
+      level = new Level(lvlNum);
+      player.reset();
+      cameraX = 0;
+      prevCameraX = 0;
+
+      // Seviyeye özel retro Mario müziğini çal
+      const trackMap = {
+        1: 'overworld',
+        2: 'underground',
+        3: 'sky',
+        4: 'castle',
+        5: 'overworld',
+        6: 'underground',
+        7: 'sky',
+        8: 'underground',
+        9: 'castle',
+        10: 'castle'
+      };
+      if (typeof music !== 'undefined') {
+        music.playTrack(trackMap[lvlNum] || 'overworld');
+      }
+    }
+
+    function respawnPlayer() {
+      loadLevel(gameState.currentLevel);
+    }
+
+    function resetCurrentLevel() {
+      loadLevel(gameState.currentLevel);
+      gameState.state = 'PLAYING';
+    }
+
+    function resetEntireGame() {
+      gameState.score = 0;
+      gameState.coins = 0;
+      gameState.lives = 3;
+      gameState.currentLevel = 1;
+      gameState.state = 'PLAYING';
+      loadLevel(1);
+      updateLevelButtons();
+      if (typeof music !== 'undefined') {
+        music.playTrack('overworld');
+      }
+    }
+
+    function nextLevel() {
+      if (gameState.state === 'INTERMISSION' || gameState.state === 'VICTORY') return;
+      if (gameState.currentLevel < 10) {
+        gameState.currentLevel++;
+        gameState.state = 'INTERMISSION';
+        gameState.intermissionTimer = 70; // ~1.1 saniye nostaljik siyah ekran
+        updateLevelButtons();
+      } else {
+        gameState.state = 'VICTORY';
+      }
+    }
+
+    // --- HUD (BİLGİ EKRANI) ÇİZİMİ ---
+    function drawHUD() {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px "Courier New", monospace';
+      ctx.textAlign = 'left';
+
+      // SKOR
+      ctx.fillText('MARIO', 30, 30);
+      ctx.fillText(String(gameState.score).padStart(6, '0'), 30, 52);
+
+      // ALTIN
+      ctx.fillStyle = '#ffd700';
+      ctx.beginPath();
+      ctx.arc(220, 44, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`× ${String(gameState.coins).padStart(2, '0')}`, 235, 50);
+
+      // DÜNYA / BÖLÜM
+      ctx.fillText('DÜNYA', 410, 30);
+      ctx.fillText(levelCodes[gameState.currentLevel] || '1-1', 425, 52);
+
+      // CANLAR & FORM
+      ctx.fillText(`CAN: ${gameState.lives}`, 630, 40);
+      if (player.isFire) {
+        ctx.fillStyle = '#f97316';
+        ctx.font = 'bold 13px "Courier New", monospace';
+        ctx.fillText('🔥 ATEŞ MARIO', 630, 60);
+      } else if (player.isBig) {
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 13px "Courier New", monospace';
+        ctx.fillText('🍄 SÜPER', 630, 60);
+      }
+    }
+
+    // --- ANA OYUN DÖNGÜSÜ ---
+    function gameLoop() {
+      const camDeltaX = cameraX - prevCameraX;
+      prevCameraX = cameraX;
+
+      weather.update(camDeltaX);
+
+      // 1. Güncelleme
+      if (gameState.state === 'PLAYING') {
+        player.update(level);
+        level.update(player);
+
+        const targetCamX = player.x - 220;
+        if (targetCamX > cameraX) {
+          cameraX += (targetCamX - cameraX) * 0.1;
+        }
+
+        for (let p of particles) {
+          p.x += (p.vx || 0);
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.life--;
+        }
+        particles = particles.filter(p => p.life > 0);
+
+        for (let pop of popups) {
+          pop.y += pop.vy;
+          pop.life--;
+        }
+        popups = popups.filter(pop => pop.life > 0);
+
+        // Otomatik diğer bölüme geçiş kontrolü
+        if (level.cleared) {
+          if (level.clearTimer <= 0 || (gameState.currentLevel < 10 && player.x >= level.castleX + 25) || (gameState.currentLevel === 10 && player.x >= 2560)) {
+            nextLevel();
+          }
+        }
+      } else if (gameState.state === 'INTERMISSION') {
+        gameState.intermissionTimer--;
+        if (gameState.intermissionTimer <= 0) {
+          loadLevel(gameState.currentLevel);
+          gameState.state = 'PLAYING';
+        }
+      }
+
+      // 2. Çizim
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      if (gameState.state === 'INTERMISSION') {
+        // Nostaljik Mario Bölüm Geçiş Ekranı
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`DÜNYA ${levelCodes[gameState.currentLevel] || '1-1'}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40);
+
+        ctx.fillStyle = '#ffd700';
+        ctx.font = '20px "Courier New", monospace';
+        ctx.fillText(levelNames[gameState.currentLevel], CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '22px "Courier New", monospace';
+        ctx.fillText(`MARIO × ${gameState.lives}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 55);
+
+        requestAnimationFrame(gameLoop);
+        return;
+      }
+
+      level.draw(ctx, cameraX);
+      player.draw(ctx, cameraX);
+
+      // Parçacıklar
+      for (let p of particles) p.draw(ctx, cameraX);
+
+      for (let pop of popups) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(pop.text, pop.x - cameraX, pop.y);
+      }
+
+      // Hava Parçacıkları (Kar / Kıvılcım)
+      weather.draw(ctx);
+
+      drawHUD();
+
+      // Bölüm tamamlandığında otomatik geçiş bildirim bandı
+      if (level.cleared && gameState.state === 'PLAYING') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(CANVAS_WIDTH / 2 - 250, 75, 500, 44);
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(CANVAS_WIDTH / 2 - 250, 75, 500, 44);
+        ctx.fillStyle = '#ffd700';
+        ctx.font = 'bold 18px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('BÖLÜM GEÇİLDİ! Diğer Bölüme Geçiliyor...', CANVAS_WIDTH / 2, 103);
+      }
+
+      // Oyun Bitti Ekranı
+      if (gameState.state === 'GAMEOVER') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        ctx.fillStyle = '#e52521';
+        ctx.font = 'bold 44px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('OYUN BİTTİ', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 25);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '18px "Courier New", monospace';
+        ctx.fillText('Yeniden başlamak için tıkla veya R tuşuna bas', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 25);
+      }
+
+      // Zafer Ekranı
+      if (gameState.state === 'VICTORY') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+        ctx.fillStyle = '#ffd700';
+        ctx.font = 'bold 40px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('TEBRİKLER! OYUNU BİTİRDİN!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 45);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px "Courier New", monospace';
+        ctx.fillText(`Prensesi Kurtardın! Toplam Puan: ${gameState.score}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 5);
+
+        ctx.font = '17px "Courier New", monospace';
+        ctx.fillText('Baştan oynamak için tıkla veya R tuşuna bas', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 55);
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Tıklayarak yeniden başlatma ve ilk tıklamada müziği başlatma
+    canvas.addEventListener('click', () => {
+      sound.init();
+      if (music.enabled && !music.timer) {
+        music.startLoop();
+      }
+      if (gameState.state === 'GAMEOVER' || gameState.state === 'VICTORY') {
+        resetEntireGame();
+      }
+    });
+
+    // Başlangıç müziğini ayarla
+    music.playTrack('overworld');
+
+    // Oyunu Başlat
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

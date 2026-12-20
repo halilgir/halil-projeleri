@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sayı Tahmin Oyunu (1 - 1000)</title>
+  <style>
+    :root {
+      --sky-top: #7dd3fc;
+      --sky-bottom: #e0f2fe;
+      --hill-back: #86efac;
+      --hill-front: #4ade80;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --text-main: #1e293b;
+      --text-muted: #475569;
+      --yes-bg: #22c55e;
+      --yes-shadow: #15803d;
+      --no-bg: #f97316;
+      --no-shadow: #c2410c;
+      --primary-bg: #3b82f6;
+      --primary-shadow: #1d4ed8;
+      --accent: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'SF Pro Rounded', 'Nunito', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+      min-height: 100dvh;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 65%, var(--hill-front) 65%);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Dekoratif bulutlar ve tepeler */
+    .meadow-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .sun {
+      position: absolute;
+      top: 24px;
+      right: 32px;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fef08a 30%, #facc15 100%);
+      box-shadow: 0 0 40px rgba(250, 204, 21, 0.7);
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      height: 36px;
+      width: 110px;
+      animation: floatCloud 28s linear infinite;
+    }
+    .cloud::before, .cloud::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+    }
+    .cloud::before { width: 48px; height: 48px; top: -22px; left: 16px; }
+    .cloud::after { width: 36px; height: 36px; top: -14px; right: 18px; }
+    .cloud-1 { top: 10%; left: -120px; animation-duration: 34s; }
+    .cloud-2 { top: 20%; left: -160px; transform: scale(0.8); animation-duration: 44s; animation-delay: -15s; }
+
+    @keyframes floatCloud {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(100vw + 220px)); }
+    }
+
+    .hill {
+      position: absolute;
+      bottom: -80px;
+      border-radius: 50%;
+    }
+    .hill-1 {
+      width: 140vw;
+      height: 38vh;
+      left: -20vw;
+      background: var(--hill-back);
+    }
+    .hill-2 {
+      width: 130vw;
+      height: 30vh;
+      right: -15vw;
+      background: var(--hill-front);
+    }
+
+    /* Konfeti tuvali */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Ana oyun kartı */
+    .game-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 680px;
+      background: var(--card-bg);
+      border-radius: 28px;
+      padding: clamp(18px, 4vw, 30px);
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.16), 0 0 0 4px rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(6px);
+    }
+
+    /* Üst çubuk */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 2px solid #bfdbfe;
+    }
+
+    .controls-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      border: 2px solid #e2e8f0;
+      background: #ffffff;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 0.9rem;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .icon-btn:hover { background: #f8fafc; }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Karakter sahnesi */
+    .stage {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      gap: 12px;
+      background: linear-gradient(180deg, #e0f2fe 0%, #dcfce7 100%);
+      border: 3px solid #bbf7d0;
+      border-radius: 22px;
+      padding: 18px 12px 12px;
+      margin-bottom: 18px;
+      min-height: 165px;
+      position: relative;
+    }
+
+    .character {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      width: 46%;
+      max-width: 190px;
+    }
+
+    .character img {
+      width: clamp(72px, 16vw, 102px);
+      height: auto;
+      filter: drop-shadow(0 6px 8px rgba(0,0,0,0.12));
+      animation: bob 2.8s ease-in-out infinite;
+    }
+    .character.apple img {
+      animation-delay: -1.4s;
+    }
+
+    @keyframes bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .char-name {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #166534;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .bubble {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 8px 12px;
+      font-size: clamp(0.82rem, 2.3vw, 0.94rem);
+      font-weight: 700;
+      color: var(--text-main);
+      text-align: center;
+      margin-bottom: 8px;
+      position: relative;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+      max-width: 210px;
+      line-height: 1.3;
+    }
+
+    .bubble.thought {
+      border-style: dashed;
+      background: #fefce8;
+      border-color: #fde047;
+      color: #854d0e;
+    }
+
+    /* Sihirli sayı aralığı çubuğu */
+    .range-box {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .range-track {
+      width: 100%;
+      height: 16px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .range-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+      border-radius: 999px;
+      transition: left 0.35s ease, width 0.35s ease;
+    }
+
+    /* Soru ve sonuç alanı */
+    .main-area {
+      text-align: center;
+    }
+
+    h1 {
+      font-size: clamp(1.35rem, 4vw, 1.85rem);
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 10px;
+      line-height: 1.25;
+    }
+
+    .subtitle {
+      font-size: clamp(0.98rem, 2.6vw, 1.1rem);
+      color: var(--text-muted);
+      font-weight: 600;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .question-text {
+      font-size: clamp(1.25rem, 4vw, 1.7rem);
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 18px;
+      line-height: 1.3;
+    }
+
+    .highlight-num {
+      display: inline-block;
+      background: #fef08a;
+      color: #854d0e;
+      padding: 2px 12px;
+      border-radius: 12px;
+      border: 2px solid #facc15;
+    }
+
+    /* Büyük dokunmatik butonlar */
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .btn-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .big-btn {
+      border: none;
+      border-radius: 20px;
+      padding: 14px 16px;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 1.08rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      min-height: 68px;
+    }
+
+    .big-btn small {
+      font-size: 0.82rem;
+      font-weight: 700;
+      opacity: 0.92;
+    }
+
+    .btn-yes {
+      background: var(--yes-bg);
+      box-shadow: 0 6px 0 var(--yes-shadow);
+    }
+    .btn-yes:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 var(--yes-shadow);
+    }
+
+    .btn-equal {
+      background: #8b5cf6;
+      box-shadow: 0 6px 0 #6d28d9;
+    }
+    .btn-equal:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #6d28d9;
+    }
+
+    .btn-no {
+      background: var(--no-bg);
+      box-shadow: 0 6px 0 var(--no-shadow);
+    }
+    .btn-no:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 var(--no-shadow);
+    }
+
+    .btn-primary {
+      background: var(--primary-bg);
+      box-shadow: 0 6px 0 var(--primary-shadow);
+      width: 100%;
+      max-width: 320px;
+      margin: 0 auto;
+    }
+    .btn-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 var(--primary-shadow);
+    }
+
+    .secondary-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .link-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 10px;
+      text-decoration: underline;
+    }
+    .link-btn:hover { background: #f1f5f9; }
+    .link-btn:disabled { opacity: 0.4; cursor: not-allowed; text-decoration: none; }
+
+    /* Sonuç sayısı */
+    .result-number {
+      font-size: clamp(3rem, 11vw, 4.5rem);
+      font-weight: 900;
+      color: #1d4ed8;
+      background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+      border: 4px solid #60a5fa;
+      border-radius: 24px;
+      display: inline-block;
+      padding: 10px 36px;
+      margin: 8px 0 14px;
+      box-shadow: 0 10px 25px rgba(59, 130, 246, 0.2);
+      animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .kbd-hint {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="meadow-bg" aria-hidden="true">
+    <div class="sun"></div>
+    <div class="cloud cloud-1"></div>
+    <div class="cloud cloud-2"></div>
+    <div class="hill hill-1"></div>
+    <div class="hill hill-2"></div>
+  </div>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="game-shell">
+    <!-- Üst Çubuk -->
+    <div class="top-bar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <a href="../index.html" class="icon-btn" style="text-decoration:none;" aria-label="Ana sayfaya dön">🏠</a>
+        <div class="badge" id="step-badge">🎯 1 – 1000</div>
+      </div>
+      <div class="controls-right">
+        <button class="icon-btn" id="sound-btn" type="button" aria-label="Sesi aç/kapat">🔊 Ses</button>
+        <button class="icon-btn" id="lang-btn" type="button" aria-label="Dili değiştir">🇹🇷 TR</button>
+      </div>
+    </div>
+
+    <!-- Karakter Sahnesi (Scratch projesindeki Armut & Elma) -->
+    <section class="stage" aria-label="Oyun karakterleri">
+      <div class="character pear">
+        <div class="bubble" id="pear-bubble">Merhaba Elma!</div>
+        <img src="armut.svg" alt="Armut karakteri" />
+        <span class="char-name" id="pear-name">Armut</span>
+      </div>
+      <div class="character apple">
+        <div class="bubble thought" id="apple-bubble">Hadi bakalım! 🍏</div>
+        <img src="elma.svg" alt="Elma karakteri" />
+        <span class="char-name" id="apple-name">Elma</span>
+      </div>
+    </section>
+
+    <!-- Sihirli Sayı Çubuğu -->
+    <section class="range-box hidden" id="range-box" aria-label="Kalan sayı aralığı">
+      <div class="range-labels">
+        <span id="range-min-label">En az: 1</span>
+        <span id="range-mid-label">Tahmin aralığı</span>
+        <span id="range-max-label">En çok: 1000</span>
+      </div>
+      <div class="range-track">
+        <div class="range-fill" id="range-fill" style="left: 0%; width: 100%;"></div>
+      </div>
+    </section>
+
+    <!-- 1. Başlangıç Ekranı -->
+    <section class="main-area" id="screen-intro">
+      <h1 id="intro-title">Aklından Bir Sayı Tut! 🎩</h1>
+      <p class="subtitle" id="intro-desc">
+        <strong>1 ile 1000</strong> arasında bir sayı seç ve aklında tut.
+        Sana en fazla <strong>10 soru</strong> soracağım ve sayını mutlaka bileceğim!
+      </p>
+      <button class="big-btn btn-primary" id="start-btn" type="button">
+        <span id="start-btn-text">Sayı Tuttum, Başla! 🚀</span>
+      </button>
+    </section>
+
+    <!-- 2. Soru Ekranı -->
+    <section class="main-area hidden" id="screen-play">
+      <div class="question-text" id="question-text"></div>
+
+      <div class="btn-row">
+        <button class="big-btn btn-yes" id="yes-btn" type="button">
+          <span id="yes-label">⬇️ DAHA KÜÇÜK</span>
+          <small id="yes-sub"></small>
+        </button>
+        <button class="big-btn btn-equal" id="equal-btn" type="button">
+          <span id="equal-label">🎯 TAM BU SAYI!</span>
+          <small id="equal-sub"></small>
+        </button>
+        <button class="big-btn btn-no" id="no-btn" type="button">
+          <span id="no-label">⬆️ DAHA BÜYÜK</span>
+          <small id="no-sub"></small>
+        </button>
+      </div>
+
+      <div class="secondary-actions">
+        <button class="link-btn" id="undo-btn" type="button">↩️ Geri Al</button>
+        <button class="link-btn" id="restart-mid-btn" type="button">🔄 Baştan Başla</button>
+      </div>
+      <p class="kbd-hint" id="kbd-hint">İpucu: Klavyede E (Evet) veya H (Hayır) tuşlarını da kullanabilirsin.</p>
+    </section>
+
+    <!-- 3. Sonuç Ekranı -->
+    <section class="main-area hidden" id="screen-result">
+      <h1 id="result-title">Buldum! 🎉</h1>
+      <div class="result-number" id="result-number">42</div>
+      <p class="subtitle" id="result-desc"></p>
+      <button class="big-btn btn-primary" id="play-again-btn" type="button">
+        <span id="again-btn-text">Tekrar Oyna 🔁</span>
+      </button>
+    </section>
+  </main>
+
+  <script>
+    // Çeviri metinleri (Varsayılan: Türkçe, isteğe bağlı Almanca)
+    const I18N = {
+      tr: {
+        title: 'Sayı Tahmin Oyunu (1 - 1000)',
+        badgeRange: '🎯 1 – 1000',
+        badgeStep: (q, max) => `❓ Soru ${q} / ${max}`,
+        badgeDone: '🎉 Buldum!',
+        soundOn: '🔊 Ses',
+        soundOff: '🔇 Sessiz',
+        langFlag: '🇹🇷 TR',
+        pearName: 'Armut',
+        appleName: 'Elma',
+        pearIntro: 'Merhaba Elma! Aklından 1 ile 1000 arasında bir sayı tut!',
+        appleIntro: 'Hadi bakalım, bilebilecek misin? 🍏',
+        pearAsk: (q) => `${q}. sorumu soruyorum!`,
+        appleBored: 'Hiç uğraşamam... 😴',
+        appleThinking: 'Hmm, düşünüyorum... 🤔',
+        pearFound: (n) => `İşte bu! Sayın ${n}!`,
+        appleAmazed: 'Vay canına, bildin! 🤩',
+        introTitle: 'Aklından Bir Sayı Tut! 🎩',
+        introDesc: '<strong>1 ile 1000</strong> arasında bir sayı seç ve aklında tut. Sana en fazla <strong>10 soru</strong> soracağım ve sayını mutlaka bileceğim!',
+        startBtn: 'Sayı Tuttum, Başla! 🚀',
+        question: (q, mid) => `${q}. Soru: Tuttuğun sayı <span class="highlight-num">${mid}</span> sayısına göre nasıl?`,
+        yesLabel: '⬇️ DAHA KÜÇÜK',
+        yesSub: (mid) => `${mid}'den küçük`,
+        equalLabel: '🎯 TAM BU SAYI!',
+        equalSub: (mid) => `Sayım ${mid}`,
+        noLabel: '⬆️ DAHA BÜYÜK',
+        noSub: (mid) => `${mid}'den büyük`,
+        undo: '↩️ Geri Al',
+        restartMid: '🔄 Baştan Başla',
+        kbdHint: 'İpucu: Klavyede Sol Ok (Küçük), Aşağı Ok / Boşluk (Tam Bu Sayı), Sağ Ok (Büyük) tuşlarını kullanabilirsin.',
+        minLabel: (v) => `En az: ${v}`,
+        maxLabel: (v) => `En çok: ${v}`,
+        midLabel: (count) => `${count} sayı kaldı`,
+        resultTitle: 'Buldum! Tuttuğun Sayı: 🎉',
+        resultDesc: (q) => `Sadece <strong>${q} soruda</strong> bildim! Her soruda kalan sayıların yarısını eleyerek (İkili Arama) doğru cevaba ulaştım.`,
+        resultOutOfRange: 'Sanırım 1 ile 1000 dışında bir sayı tuttun ya da bir soruda farklı bastın, ama hesabım bunu gösteriyor!',
+        againBtn: 'Tekrar Oyna 🔁'
+      },
+      de: {
+        title: 'Zahlenraten (1 - 1000)',
+        badgeRange: '🎯 1 – 1000',
+        badgeStep: (q, max) => `❓ Frage ${q} / ${max}`,
+        badgeDone: '🎉 Gefunden!',
+        soundOn: '🔊 Ton',
+        soundOff: '🔇 Stumm',
+        langFlag: '🇩🇪 DE',
+        pearName: 'Birne',
+        appleName: 'Apfel',
+        pearIntro: 'Hallo Apfel! Denke dir eine Zahl zwischen 1 und 1000!',
+        appleIntro: 'Mal sehen, ob du es schaffst! 🍏',
+        pearAsk: (q) => `Hier kommt meine ${q}. Frage!`,
+        appleBored: 'Kein Bock... 😴',
+        appleThinking: 'Hmm, ich überlege... 🤔',
+        pearFound: (n) => `Deine Zahl ist ${n}!`,
+        appleAmazed: 'Wow, du hast es erraten! 🤩',
+        introTitle: 'Denke dir eine Zahl! 🎩',
+        introDesc: 'Wähle eine Zahl zwischen <strong>1 und 1000</strong>. Ich stelle dir höchstens <strong>10 Fragen</strong> und errate sie!',
+        startBtn: 'Ich habe eine Zahl! 🚀',
+        question: (q, mid) => `${q}. Frage: Wie ist deine Zahl im Vergleich zu <span class="highlight-num">${mid}</span>?`,
+        yesLabel: '⬇️ KLEINER',
+        yesSub: (mid) => `Kleiner als ${mid}`,
+        equalLabel: '🎯 GENAU DIESE!',
+        equalSub: (mid) => `Meine Zahl ist ${mid}`,
+        noLabel: '⬆️ GRÖSSER',
+        noSub: (mid) => `Größer als ${mid}`,
+        undo: '↩️ Zurück',
+        restartMid: '🔄 Neu starten',
+        kbdHint: 'Tipp: Nutze Pfeil Links (Kleiner), Pfeil Unten / Leertaste (Genau diese), Pfeil Rechts (Größer).',
+        minLabel: (v) => `Min: ${v}`,
+        maxLabel: (v) => `Max: ${v}`,
+        midLabel: (count) => `Noch ${count} Zahlen`,
+        resultTitle: 'Gefunden! Deine Zahl ist: 🎉',
+        resultDesc: (q) => `In nur <strong>${q} Fragen</strong> erraten! Mit der binären Suche halbiere ich die Möglichkeiten bei jeder Frage.`,
+        resultOutOfRange: 'Ich glaube, die Zahl lag außerhalb von 1–1000, aber mein Ergebnis ist:',
+        againBtn: 'Nochmal spielen 🔁'
+      }
+    };
+
+    // Oyun durumu
+    let lang = 'tr';
+    let soundEnabled = true;
+    let state = 'intro'; // 'intro' | 'play' | 'result'
+    let low = 1;
+    let high = 1000;
+    let questionCount = 0;
+    let foundNumber = null;
+    let history = [];
+    const MAX_QUESTIONS = 10;
+
+    // DOM elemanları
+    const el = {
+      badge: document.getElementById('step-badge'),
+      soundBtn: document.getElementById('sound-btn'),
+      langBtn: document.getElementById('lang-btn'),
+      pearBubble: document.getElementById('pear-bubble'),
+      appleBubble: document.getElementById('apple-bubble'),
+      pearName: document.getElementById('pear-name'),
+      appleName: document.getElementById('apple-name'),
+      rangeBox: document.getElementById('range-box'),
+      rangeMin: document.getElementById('range-min-label'),
+      rangeMax: document.getElementById('range-max-label'),
+      rangeMid: document.getElementById('range-mid-label'),
+      rangeFill: document.getElementById('range-fill'),
+      screenIntro: document.getElementById('screen-intro'),
+      screenPlay: document.getElementById('screen-play'),
+      screenResult: document.getElementById('screen-result'),
+      introTitle: document.getElementById('intro-title'),
+      introDesc: document.getElementById('intro-desc'),
+      startBtn: document.getElementById('start-btn'),
+      startBtnText: document.getElementById('start-btn-text'),
+      questionText: document.getElementById('question-text'),
+      yesBtn: document.getElementById('yes-btn'),
+      yesLabel: document.getElementById('yes-label'),
+      yesSub: document.getElementById('yes-sub'),
+      equalBtn: document.getElementById('equal-btn'),
+      equalLabel: document.getElementById('equal-label'),
+      equalSub: document.getElementById('equal-sub'),
+      noBtn: document.getElementById('no-btn'),
+      noLabel: document.getElementById('no-label'),
+      noSub: document.getElementById('no-sub'),
+      undoBtn: document.getElementById('undo-btn'),
+      restartMidBtn: document.getElementById('restart-mid-btn'),
+      kbdHint: document.getElementById('kbd-hint'),
+      resultTitle: document.getElementById('result-title'),
+      resultNumber: document.getElementById('result-number'),
+      resultDesc: document.getElementById('result-desc'),
+      playAgainBtn: document.getElementById('play-again-btn'),
+      againBtnText: document.getElementById('again-btn-text')
+    };
+
+    // Basit Web Audio ses efektleri
+    let audioCtx = null;
+    function playTone(freq, duration = 0.1, type = 'sine', delay = 0) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        const start = audioCtx.currentTime + delay;
+        gain.gain.setValueAtTime(0.12, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + duration);
+      } catch (_) {}
+    }
+
+    function playPop() { playTone(520, 0.08, 'triangle'); }
+    function playWin() {
+      playTone(523.25, 0.12, 'triangle', 0);
+      playTone(659.25, 0.12, 'triangle', 0.1);
+      playTone(783.99, 0.15, 'triangle', 0.2);
+      playTone(1046.5, 0.3, 'triangle', 0.32);
+    }
+
+    // Konfeti animasyonu
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const ctx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function launchConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = ['#facc15', '#22c55e', '#3b82f6', '#f97316', '#ec4899', '#a855f7'];
+      confettiPieces = Array.from({ length: 75 }, () => ({
+        x: Math.random() * confettiCanvas.width,
+        y: -20 - Math.random() * 140,
+        size: 6 + Math.random() * 7,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 3 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      function tick() {
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        confettiPieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+        confettiPieces = confettiPieces.filter(p => p.y < confettiCanvas.height + 30);
+        if (confettiPieces.length > 0) {
+          confettiAnimId = requestAnimationFrame(tick);
+        } else {
+          ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      tick();
+    }
+
+    // Oyun mantığı (3 yönlü İkili Arama: Küçük / Eşit / Büyük)
+    function getMid() {
+      return Math.floor((low + high) / 2);
+    }
+
+    function startGame() {
+      playPop();
+      low = 1;
+      high = 1000;
+      questionCount = 1;
+      foundNumber = null;
+      history = [];
+      state = 'play';
+      render();
+    }
+
+    function finishGame(number) {
+      foundNumber = number;
+      state = 'result';
+      playWin();
+      launchConfetti();
+    }
+
+    function answer(choice) {
+      if (state !== 'play') return;
+      const mid = getMid();
+      if (choice === 'smaller' && mid <= low) return;
+      if (choice === 'larger' && mid >= high) return;
+
+      playPop();
+      history.push({ low, high, questionCount });
+
+      if (choice === 'equal') {
+        finishGame(mid);
+        render();
+        return;
+      }
+
+      if (choice === 'smaller') {
+        high = mid - 1;
+      } else {
+        low = mid + 1;
+      }
+
+      if (low === high) {
+        finishGame(low);
+      } else {
+        questionCount += 1;
+      }
+      render();
+    }
+
+    function undo() {
+      if (state !== 'play' || history.length === 0) return;
+      playPop();
+      const prev = history.pop();
+      low = prev.low;
+      high = prev.high;
+      questionCount = prev.questionCount;
+      foundNumber = null;
+      render();
+    }
+
+    function resetToIntro() {
+      playPop();
+      state = 'intro';
+      render();
+    }
+
+    // Arayüzü güncelle
+    function render() {
+      const t = I18N[lang];
+      document.title = t.title;
+      el.soundBtn.textContent = soundEnabled ? t.soundOn : t.soundOff;
+      el.langBtn.textContent = t.langFlag;
+      el.pearName.textContent = t.pearName;
+      el.appleName.textContent = t.appleName;
+
+      el.screenIntro.classList.toggle('hidden', state !== 'intro');
+      el.screenPlay.classList.toggle('hidden', state !== 'play');
+      el.screenResult.classList.toggle('hidden', state !== 'result');
+      el.rangeBox.classList.toggle('hidden', state !== 'play');
+
+      if (state === 'intro') {
+        el.badge.textContent = t.badgeRange;
+        el.pearBubble.textContent = t.pearIntro;
+        el.appleBubble.textContent = t.appleIntro;
+        el.introTitle.textContent = t.introTitle;
+        el.introDesc.innerHTML = t.introDesc;
+        el.startBtnText.textContent = t.startBtn;
+      } else if (state === 'play') {
+        const mid = getMid();
+        el.badge.textContent = t.badgeStep(questionCount, MAX_QUESTIONS);
+        el.pearBubble.textContent = t.pearAsk(questionCount);
+        // Orijinal Scratch projesindeki esprili Elma tepkisi
+        el.appleBubble.textContent = questionCount >= 4 ? t.appleBored : t.appleThinking;
+
+        el.questionText.innerHTML = t.question(questionCount, mid);
+        el.yesLabel.textContent = t.yesLabel;
+        el.yesSub.textContent = t.yesSub(mid);
+        el.yesBtn.disabled = mid <= low;
+        el.yesBtn.style.opacity = mid <= low ? '0.45' : '1';
+        el.yesBtn.style.cursor = mid <= low ? 'not-allowed' : 'pointer';
+
+        el.equalLabel.textContent = t.equalLabel;
+        el.equalSub.textContent = t.equalSub(mid);
+
+        el.noLabel.textContent = t.noLabel;
+        el.noSub.textContent = t.noSub(mid);
+        el.noBtn.disabled = mid >= high;
+        el.noBtn.style.opacity = mid >= high ? '0.45' : '1';
+        el.noBtn.style.cursor = mid >= high ? 'not-allowed' : 'pointer';
+
+        el.undoBtn.textContent = t.undo;
+        el.undoBtn.disabled = history.length === 0;
+        el.restartMidBtn.textContent = t.restartMid;
+        el.kbdHint.textContent = t.kbdHint;
+
+        const count = Math.max(1, high - low + 1);
+        el.rangeMin.textContent = t.minLabel(low);
+        el.rangeMax.textContent = t.maxLabel(high);
+        el.rangeMid.textContent = t.midLabel(count);
+
+        const leftPct = ((low - 1) / 1000) * 100;
+        const widthPct = Math.max(1.5, ((high - low + 1) / 1000) * 100);
+        el.rangeFill.style.left = `${leftPct}%`;
+        el.rangeFill.style.width = `${widthPct}%`;
+      } else if (state === 'result') {
+        const guessed = foundNumber !== null ? foundNumber : low;
+        el.badge.textContent = t.badgeDone;
+        el.pearBubble.textContent = t.pearFound(guessed);
+        el.appleBubble.textContent = t.appleAmazed;
+        el.resultTitle.textContent = t.resultTitle;
+        el.resultNumber.textContent = guessed;
+        el.resultDesc.innerHTML = t.resultDesc(questionCount);
+        el.againBtnText.textContent = t.againBtn;
+      }
+    }
+
+    // Olay dinleyicileri
+    el.startBtn.addEventListener('click', startGame);
+    el.playAgainBtn.addEventListener('click', startGame);
+    el.yesBtn.addEventListener('click', () => answer('smaller'));
+    el.equalBtn.addEventListener('click', () => answer('equal'));
+    el.noBtn.addEventListener('click', () => answer('larger'));
+    el.undoBtn.addEventListener('click', undo);
+    el.restartMidBtn.addEventListener('click', resetToIntro);
+
+    el.soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) playPop();
+      render();
+    });
+
+    el.langBtn.addEventListener('click', () => {
+      lang = lang === 'tr' ? 'de' : 'tr';
+      playPop();
+      render();
+    });
+
+    // Klavye kısayolları (masaüstü için)
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (state === 'intro' && (k === 'enter' || k === ' ')) {
+        e.preventDefault();
+        startGame();
+      } else if (state === 'play') {
+        if (k === 'k' || e.key === 'ArrowLeft') {
+          answer('smaller');
+        } else if (k === 't' || k === '=' || e.key === 'ArrowDown' || k === ' ') {
+          e.preventDefault();
+          answer('equal');
+        } else if (k === 'b' || e.key === 'ArrowRight') {
+          answer('larger');
+        } else if (k === 'backspace' || k === 'z') {
+          undo();
+        }
+      } else if (state === 'result' && (k === 'enter' || k === ' ')) {
+        e.preventDefault();
+        startGame();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

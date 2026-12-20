@@ -1,0 +1,2 @@
+Bu klasöre kendi belgelerini ve dosyalarını koyabilirsin.
+Chrome - Halil uygulamasını açınca kendi Chrome profilin açılır.
